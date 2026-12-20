@@ -76,3 +76,20 @@
 - Final status: blocked
 
 [18:16:15] Unblocked by Alex: Postgres runs outside the loop (factory and factory_test verified, restart unless-stopped). Agents never run docker. Task 3 back to pending: verify the databases from the host side of the tests, then set done.
+
+# Taskmaster Loop Progress
+# Started: 2026-12-20T17:16:25.030Z
+# Preset: .taskmaster/prompts/bootstrap.md
+# Max Iterations: 30
+
+---
+
+## Iteration 1, task 3 (done)
+
+- Verified Postgres from the host: a one-off node script with `pg` connected to `127.0.0.1:54329` as `factory` and read `current_database()` from both `factory` and `factory_test`. Both report PostgreSQL 17.7, so the pinned `postgres:17.7-alpine` tag is confirmed. compose.yaml and scripts/init-db.sql were unchanged.
+- Installed `pg` only for the check and reverted it. Task 4 installs `pg` and `@types/pg` in engine.
+- docs/plan.md Phase 0 now says Postgres comes from compose.yaml and Alex starts it, never the agents.
+- Gate: typecheck, lint and test exit 0.
+- Learnings: no psql on the host. To check the DB, run `node -e` with `pg` from packages/engine once task 4 has installed it.
+- Review: no code changed, so there was nothing to review.
+
