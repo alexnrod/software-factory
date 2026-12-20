@@ -107,6 +107,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - REST and Server-Sent Events.
 - REST under `/api` (`packages/engine/src/api/server.ts`), started with `npm start --workspace=engine` after a build; `HOST` and `PORT` default to `127.0.0.1:3000`. Errors reply `{ error }` with 400, 404 or 409. No CORS: the API serves the web client itself.
 - `GET /api/events` streams Server-Sent Events. Triggers on `tasks`, `runs` and `run_events` NOTIFY channel `factory_changes` with `{table, op, id, status, taskId, runId}`; the client refetches the row. `run_events` is included for the live run log.
+- Web client in `packages/web`: React 19, Vite 8, vite-plugin-pwa (`generateSW`, manifest, app-shell precache; `/api` is never cached). `npm run dev --workspace=web` proxies `/api` to `127.0.0.1:3000`; `npm run build` emits `packages/web/dist`.
 - Board, task detail with plan, run log, PR link and cost; approve, reject, retry; new task.
 - Push notifications for "plan ready", "PR ready" and "failed".
 - Done when a task goes from creation to an open PR using only the phone.

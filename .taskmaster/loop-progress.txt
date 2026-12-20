@@ -293,3 +293,14 @@
 - Gate: typecheck, lint and test exit 0 (142 tests).
 - Learnings: `npx vitest run` without `--no-file-parallelism` races two migrators on `factory_test` (duplicate pg_proc); use `npm test` or pass the flag. Checked with the built dist that `index.ts`'s `onClose` pool end does not hang: Fastify runs the plugin's onClose first.
 - Review: no Must or Should fix. Not fixed: slow SSE clients get no backpressure handling (fine for one user). No findings rejected.
+
+## Iteration 24, task 20 (done)
+
+- Installed react@19 and react-dom@19, and as dev dependencies vite@8, @vitejs/plugin-react, vite-plugin-pwa@2 and @types/react(-dom)@19 in web. Added `packages/web/vite.config.ts` (VitePWA `autoUpdate`, manifest with name, theme `#1a1a2e`, standalone, 192 and 512 PNG icons; `navigateFallbackDenylist` for `/api/`; dev proxy `/api` → `http://127.0.0.1:3000`), `index.html` (viewport, theme-color, apple-touch-icon), `src/main.tsx` and a placeholder `src/App.tsx`. Removed `src/index.ts`.
+- Icons `public/icon-192.png` and `icon-512.png` are solid `#1a1a2e` PNGs written once with a node/zlib one-off. Replace them with a real icon when there is one.
+- Scripts: web `dev`, `build` (`tsc --noEmit && vite build`), `preview`, `typecheck`. Root `build` now runs `npm run build --workspaces`. web tsconfig uses `types: ["vite/client"]` and includes `vite.config.ts` for the typed lint.
+- Checked: `npm run build` emits `dist/manifest.webmanifest`, `sw.js`, `registerSW.js`, and index.html links the manifest. The dev server proxied `GET /api/projects` to the built engine API on factory_test (temporary ports 5917/3917, reverted).
+- No test: config and a placeholder component. The web jsdom vitest config, jsdom and the react-hooks lint plugin come with the first component test (task 21+).
+- Not done here: the API serving `packages/web/dist` (task 25 per PRD "web client served by the API"). Web push needs a custom service worker later; switch VitePWA to `injectManifest` then.
+- Learnings: Vite 8 sits next to vitest 3's own vite 7 without conflict. `npx vite` in packages/web creates `packages/web/.npm-cache` (ignored). Background servers must be started and killed in one Bash call with `$!`; `pkill` is denied by the sandbox. Vite binds `localhost` (IPv6) unless `--host 127.0.0.1`.
+- Review: no findings.
