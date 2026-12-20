@@ -283,3 +283,13 @@
 - Open: approve moves the task to implementing but nothing enqueues the job (same as the CLI, task 17). The engine entrypoint must own the queue, and later API routes can then enqueue.
 - Learnings: Fastify's ajv drops unknown body fields (`removeAdditional`) instead of rejecting them. A route with a body schema rejects a missing body; the approve route sets `req.body ??= {}` in `preValidation`.
 - Review: one Nice to have fixed (an id above the int4 range gave a 500; the schemas now cap it). One Nice to have not fixed: any failure inside `approvals.decide`, including a lost DB connection, maps to 409. A typed error from `setTaskStatus` would fix it; low value for one user.
+
+## Iteration 23, task 19 (done)
+
+- Added migration `0004_notify_changes.sql` (custom, `drizzle-kit generate --custom`): `notify_factory_change()` and AFTER triggers on `tasks` (insert, update), `runs` (insert, update) and `run_events` (insert). One channel `factory_changes`, payload `{table, op, id, status, taskId, runId}`. Applied to `factory`; tests migrate `factory_test`.
+- Added `packages/engine/src/api/sse.ts`: `registerEvents(app, pool)` checks out one pool client for `LISTEN`, and `GET /api/events` hijacks the reply and writes `data: <payload>` per notification. `preClose` ends open streams so `app.close()` does not hang; `onClose` destroys the listener client. `createServer` registers it as a plugin, so every server holds one DB connection.
+- Deviations: one channel instead of `task_changes` and `run_changes`; `run_events` also notifies, because the task detail needs a live run log (PRD). After a lost LISTEN connection the endpoint replies 503 until restart (marked `shortcut:`). No keepalive ping; EventSource reconnects on its own.
+- Test `sse.test.ts` (real listen on port 0, fetch stream): task insert/update, run insert and run event insert arrive with the right payload; a disconnected client does not break later broadcasts; shutdown with an open stream completes.
+- Gate: typecheck, lint and test exit 0 (142 tests).
+- Learnings: `npx vitest run` without `--no-file-parallelism` races two migrators on `factory_test` (duplicate pg_proc); use `npm test` or pass the flag. Checked with the built dist that `index.ts`'s `onClose` pool end does not hang: Fastify runs the plugin's onClose first.
+- Review: no Must or Should fix. Not fixed: slow SSE clients get no backpressure handling (fine for one user). No findings rejected.

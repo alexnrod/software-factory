@@ -5,6 +5,7 @@ import { createProjectRepository } from '../db/repositories/project-repository.j
 import { createRunRepository } from '../db/repositories/run-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import { taskPriority, taskStatus, type TaskStatus } from '../db/schema.js';
+import { registerEvents } from './sse.js';
 
 const idParams = {
   type: 'object',
@@ -128,6 +129,8 @@ export function createServer(db: Db, options: FastifyServerOptions = {}) {
     if (!run) throw notFound('Run', req.params.id);
     return run;
   });
+  void app.register((instance) => registerEvents(instance, db.$client));
+
   app.get<Id>('/api/runs/:id/events', { schema: { params: idParams } }, (req) => runs.listEvents(req.params.id));
 
   return app;
