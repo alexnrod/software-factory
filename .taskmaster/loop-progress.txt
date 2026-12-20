@@ -122,3 +122,14 @@
 - Gate: typecheck, lint and test exit 0.
 - Learnings: `noUncheckedIndexedAccess` is on, so array indexing in tests needs a guard. Keep the returned object instead of indexing.
 - Review: no findings.
+
+## Iteration 5, task 4 (done)
+
+- Installed drizzle-orm and pg (dependencies) and drizzle-kit and @types/pg (dev) in engine. Added `packages/engine/src/db/schema.ts` with the five tables and the enums `task_status` (10 PRD states, exported as `TaskStatus` for task 5), `task_priority`, `run_stage`, `run_status` and `approval_decision`. Added `drizzle.config.ts` (`DATABASE_URL`, default `factory` on 127.0.0.1:54329), the scripts `db:generate` and `db:migrate`, and the migration `drizzle/0000_init.sql`.
+- Applied the migration to `factory` (`npm run db:migrate`) and to `factory_test` (`DATABASE_URL=…/factory_test npx drizzle-kit migrate` in packages/engine). Checked the column counts in both databases with `pg`: approvals 5, projects 6, run_events 6, runs 9, tasks 11.
+- Deviations: `run_stage` also has `reviewing`, because the PRD review stage runs agents. `projects.name` is unique. `run_events` is unique on (run_id, sequence). `runs.cost` is double precision USD. No session_id column: the session id is in the stored result event. Add the column if the verify loop needs a faster lookup.
+- docs/plan.md Phase 0 now lists the PRD task states.
+- No test: the schema is declarative. Repository tests (task 6) exercise it against `factory_test`.
+- Gate: typecheck, lint and test exit 0.
+- Learnings: a typed lint fails on `drizzle.config.ts` until it is in the engine tsconfig `include`. After a schema change, run `npm run db:generate` and migrate both databases. `npm audit` reports moderate advisories for esbuild under drizzle-kit and for vitest 3. Both are dev-only, and the fixes are major upgrades.
+- Review: one Nice to have (the plan's state list), fixed. No findings rejected.

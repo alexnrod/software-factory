@@ -72,7 +72,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 
 - TypeScript, npm workspaces, Fastify, Drizzle, `pg-boss`; Postgres 17 from `compose.yaml`, started by Alex, never by agents.
 - Tables: `projects`, `tasks`, `runs`, `run_events`, `approvals`.
-- Task states: `backlog → ready → implementing → verifying → review → done`, plus `failed` and `rejected`.
+- Task states: `backlog → planning → awaiting_approval → implementing → verifying → reviewing → review → done`, plus `failed` and `rejected`.
 - Done when a CLI creates a task and lists the backlog.
 
 ### Phase 1: runner
