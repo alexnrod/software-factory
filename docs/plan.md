@@ -45,7 +45,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 | Postgres | Backlog, task states, runs, run events, approvals, job table |
 | API server (Fastify) | REST for tasks, runs and approvals; Server-Sent Events fed by `LISTEN/NOTIFY` |
 | Job queue (`pg-boss`) | Claims jobs with `FOR UPDATE SKIP LOCKED`, retries, concurrency limit |
-| Runner | Worktree per task, Claude Code through the Agent SDK, verify loop, PR |
+| Runner | Worktree per task, Claude Code headless (`claude -p`, stream-json), verify loop, PR |
 | Phone client (React, Vite) | Board, task detail, live run log, approve/reject/retry, new task, push notifications |
 | launchd agent | Starts the engine at login, restarts it on crash |
 | Backup | Nightly `pg_dump` |
