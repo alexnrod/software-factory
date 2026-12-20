@@ -109,6 +109,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - `GET /api/events` streams Server-Sent Events. Triggers on `tasks`, `runs` and `run_events` NOTIFY channel `factory_changes` with `{table, op, id, status, taskId, runId}`; the client refetches the row. `run_events` is included for the live run log.
 - Web client in `packages/web`: React 19, Vite 8, vite-plugin-pwa (`generateSW`, manifest, app-shell precache; `/api` is never cached). `npm run dev --workspace=web` proxies `/api` to `127.0.0.1:3000`; `npm run build` emits `packages/web/dist`.
 - Board, task detail with plan, run log, PR link and cost; approve, reject, retry; new task.
+- Board columns: `verifying` and `reviewing` show under Implementing, `rejected` under Done, each with a status tag. The board refetches tasks and projects on every `tasks` change event and on SSE (re)connect. A card links to `#/tasks/<id>`.
 - Push notifications for "plan ready", "PR ready" and "failed".
 - Done when a task goes from creation to an open PR using only the phone.
 

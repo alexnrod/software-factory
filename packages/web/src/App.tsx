@@ -1,3 +1,5 @@
+import { Board } from "./components/Board";
+
 export function App() {
-  return <h1>Software Factory</h1>;
+  return <Board />;
 }

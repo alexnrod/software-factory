@@ -304,3 +304,14 @@
 - Not done here: the API serving `packages/web/dist` (task 25 per PRD "web client served by the API"). Web push needs a custom service worker later; switch VitePWA to `injectManifest` then.
 - Learnings: Vite 8 sits next to vitest 3's own vite 7 without conflict. `npx vite` in packages/web creates `packages/web/.npm-cache` (ignored). Background servers must be started and killed in one Bash call with `$!`; `pkill` is denied by the sandbox. Vite binds `localhost` (IPv6) unless `--host 127.0.0.1`.
 - Review: no findings.
+
+## Iteration 25, task 21 (done)
+
+- Added `packages/web/src/components/Board.tsx` (+ `Board.css`); `App` renders it. The board fetches `/api/tasks` and `/api/projects` (project names), opens `EventSource('/api/events')` and refetches on every `tasks` change and on `onopen` (a reconnect picks up missed changes). Only the newest of overlapping reloads is applied. A failed fetch shows a `role="alert"` message.
+- Columns follow the PRD's seven. `verifying` and `reviewing` go under Implementing, and `rejected` (a closed PR) goes under Done. A card whose status differs from its column's first status shows a status tag. Cards link to `#/tasks/<id>`: task 22 adds the hash routing and the detail view. Recorded in docs/plan.md.
+- Mobile-first CSS: horizontally scrolling columns at 85vw with scroll snap, and fixed 16rem columns from 48rem width.
+- Test setup: jsdom and @testing-library/react (web devDeps), selected per file with `// @vitest-environment jsdom`, so no vitest config. `fetch` and `EventSource` are stubbed with `vi.stubGlobal`. Added eslint-plugin-react-hooks (`recommended-latest`) for `packages/web/**/*.{ts,tsx}`.
+- Test `Board.test.tsx`: the seven columns and the grouping (verifying, rejected), card content and link, refetch on a task event and no refetch on a run_events event, error alert, stream closed on unmount.
+- Gate: typecheck, lint and test exit 0 (146 tests). `npm run build --workspace=web` passes.
+- Learnings: Vitest's transform handles TSX through the web tsconfig (`jsx: react-jsx`) with no plugin. Call `cleanup()` in `afterEach`, because globals are off and Testing Library does not auto-clean.
+- Review: two Nice to have. Fixed: the hooks lint glob now also covers `.ts`. Not fixed: no test for the newest-response-wins check (a few lines; at worst the board is stale until the next event). No findings rejected.
