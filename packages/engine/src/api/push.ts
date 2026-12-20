@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 import type { Db } from '../db/connection.js';
 import { createTaskRepository, type Task } from '../db/repositories/task-repository.js';
 import { pushSubscriptions, type TaskStatus } from '../db/schema.js';
@@ -23,7 +23,7 @@ export function pushFromEnv(env = process.env): Push | undefined {
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env;
   if (!publicKey || !privateKey) return undefined;
   const vapidDetails = { subject: env.VAPID_SUBJECT ?? 'mailto:factory@localhost', publicKey, privateKey };
-  return { publicKey, send: (target, payload) => webpush.sendNotification(target, payload, { vapidDetails }) };
+  return { publicKey, send: (target, payload) => sendNotification(target, payload, { vapidDetails }) };
 }
 
 /** The notification for a new status, or undefined when the status needs no attention. */

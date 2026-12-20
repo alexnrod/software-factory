@@ -348,3 +348,14 @@
 - Learnings: a typed lint flags `() => app.log.error(...)` (no-confusing-void-expression); use braces. `class {}` as a stub fails no-extraneous-class; use a function. jsdom has no `navigator.serviceWorker`; define it with `Object.defineProperty(..., { configurable: true })` and delete it after each test.
 - Manual for Alex: generate keys with `npx web-push generate-vapid-keys`, put them in `.env`; push needs HTTPS (or localhost) and on iOS the installed app.
 - Review: no findings.
+
+## Iteration 29, task 25 (done)
+
+- Installed @fastify/static@11 in engine. Added `packages/engine/src/api/web.ts`: `registerWeb(app, root)` serves the static files. Its not-found handler sends `index.html` for any other GET outside `/api/`, and replies 404 `{ error }` for unknown API routes and non-GET requests. `api/index.ts` registers it with `packages/web/dist`, resolved from `dist/api/index.js`. `createServer` stays without static files, so API tests need no build.
+- Fixed a bug from task 24: `import webpush from 'web-push'` crashed the built API on start (web-push 4 is ESM with only named exports, and Vitest's interop hid it). It now uses `import { sendNotification } from 'web-push'`.
+- Skipped: a root `build:web` script, because root `build` already builds both workspaces.
+- Test `web.test.ts` (temp dir, bare Fastify): index.html, an asset with its content type, the API route, the SPA fallback, 404 JSON for `/api/*` and POST.
+- Manual: `npm run build`, then the built API on factory_test (port 3925, stopped afterwards) served `/`, the manifest, `sw.js`, `push-sw.js`, a hashed asset, `/tasks/1` (index.html), `/api/projects` 200 and `/api/nope` 404 JSON.
+- Gate: typecheck, lint and test exit 0 (172 tests).
+- Learnings: Vitest does not catch ESM default-import mistakes. Start the built `dist` once after adding a dependency.
+- Review: two Nice to have, not fixed. A missing old asset gets index.html with 200 after a rebuild; a reload fixes it. The push import has no automated test; the manual start of the built server covers it.
