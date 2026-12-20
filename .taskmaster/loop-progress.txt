@@ -163,3 +163,14 @@
 - Gate: typecheck, lint and test exit 0 (63 tests). Manual: `npx --no -- factory task list` works against factory_test.
 - Learnings: after adding a workspace `bin`, `npm rebuild engine` creates the `node_modules/.bin/factory` link. `npx factory --version` prints npm's version; use `npx --no -- factory ...`. Commander's own errors (missing option, bad priority) call `process.exit`, so tests only cover errors thrown from actions.
 - Review: one Should fix, fixed: a duplicate project name printed Drizzle's "Failed query" text, so the CLI now prints the Postgres cause. No findings rejected.
+
+## Iteration 9, task 8 (done)
+
+- Installed pg-boss 12.43 in engine. Added `packages/engine/src/jobs/queue.ts`: `createJobQueue(db, connectionString, { heartbeatMs, expireInSeconds })` returns `enqueueRun(taskId, stage)`, `processRuns(handler)` and `stop()`, plus `RUN_TASK`, `RunJob` and `RunHandler`. `enqueueRun` creates the run row and sends `{ taskId, stage, runId }`. `processRuns` runs one worker (`localConcurrency: 1`, `batchSize: 1`), sets `heartbeat_at` at the start and every `heartbeatMs` (default 30 s), and stops the timer in `finally`. `stop()` is `boss.stop({ graceful: true })`.
+- The queue is created with `retryLimit: 0`, because a pg-boss retry would rerun the agent; the factory decides retries per task. `expireInSeconds` defaults to 4 h and must stay above the agent's wall-clock timeout, or pg-boss fails the job mid-run.
+- Schema: `runs.heartbeat_at` (nullable timestamptz), migration `0001_run_heartbeat.sql`, applied to `factory` and `factory_test`. Added `runs.heartbeat(id)` to the run repository.
+- Not done here: SIGTERM wiring. The engine entrypoint calls `queue.stop()`. The handler does not finish the run on error; the runner (task 12) owns the run status.
+- Test `src/jobs/queue.test.ts` against `factory_test`: the job row in `pgboss.job` has the payload, two jobs reach the handler in order, at most one runs at a time, and `heartbeat_at` changes during a run (heartbeatMs 50).
+- Gate: typecheck, lint and test exit 0 (64 tests).
+- Learnings: pg-boss 12 is a named export (`import { PgBoss } from 'pg-boss'`). `teamConcurrency` from the task text is gone; use `localConcurrency`. pg-boss creates the schema `pgboss` in the database on `start()`. Its default poll interval is 2 s, so a test that processes jobs takes about 2 s. `stop({ graceful: true })` waits 30 s by default; the runner must kill a running agent on shutdown.
+- Review: one Nice to have, left for Phase 5: if `send` fails after the run insert, the run stays `running` with a null `heartbeat_at`. The watchdog must check `coalesce(heartbeat_at, started_at)`. No findings rejected.

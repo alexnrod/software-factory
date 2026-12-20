@@ -63,6 +63,7 @@ export const runs = pgTable('runs', {
   stage: runStage('stage').notNull(),
   status: runStatus('status').notNull().default('running'),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }), // set while a worker holds the run; the watchdog fails stale runs
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   cost: doublePrecision('cost'), // USD, from the result event
   tokens: integer('tokens'),

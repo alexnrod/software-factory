@@ -30,6 +30,9 @@ export function createRunRepository(db: Db) {
       if (!run) throw new Error(`Run ${String(id)} not found`);
       return run;
     },
+    async heartbeat(id: number): Promise<void> {
+      await db.update(runs).set({ heartbeatAt: new Date() }).where(eq(runs.id, id));
+    },
     async appendEvent(data: NewRunEvent): Promise<RunEventRow> {
       const [event] = await db.insert(runEvents).values(data).returning();
       return event as RunEventRow;
