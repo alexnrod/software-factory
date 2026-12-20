@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '../db/connection.js';
 import { createRunRepository } from '../db/repositories/run-repository.js';
+import { createReviewRepository } from '../db/repositories/review-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import { createServer } from './server.js';
 
@@ -220,5 +221,42 @@ describe('runs', () => {
       body: [{ sequence: 0, payload: { text: 'hi' } }, { sequence: 1, eventType: 'result' }],
     });
     expect(await call('GET', '/api/runs/9')).toEqual({ status: 404, body: { error: 'Run 9 not found' } });
+  });
+});
+
+describe('review rounds', () => {
+  it('lists rounds with findings per severity, resolutions and decisions', async () => {
+    await awaitingTask();
+    expect(await call('GET', '/api/tasks/1/review-rounds')).toEqual({ status: 200, body: [] });
+    const run = await createRunRepository(db).create({ taskId: 1, stage: 'reviewing' });
+    const reviews = createReviewRepository(db);
+    const finding = (line: number, severity: string) => ({ path: 'src/a.ts', line, severity, comment: `issue ${String(line)}` });
+    await reviews.addRound({ taskId: 1, runId: run.id, round: 1, reviewUrl: 'https://gh/r/1', findings: [finding(1, 'must'), finding(2, 'nice'), finding(10, 'nice')] });
+    await reviews.addDecisions([
+      { taskId: 1, round: 1, finding: 'src/a.ts:1 fix the crash', judgment: 'real_issue', reason: 'Fixed' },
+      { taskId: 1, round: 1, finding: 'src/a.ts:2 move the helper', judgment: 'intended', reason: 'One caller' },
+    ]);
+    await reviews.addRound({ taskId: 1, runId: run.id, round: 2, reviewUrl: null, findings: [] });
+    expect(await call('GET', '/api/tasks/1/review-rounds')).toMatchObject({
+      status: 200,
+      body: [
+        {
+          round: 1,
+          reviewUrl: 'https://gh/r/1',
+          bySeverity: { must: 1, nice: 2 },
+          findings: [
+            { line: 1, severity: 'must', comment: 'issue 1', resolution: 'fixed' },
+            { line: 2, resolution: 'rejected' },
+            { line: 10, resolution: 'open' },
+          ],
+          decisions: [
+            { finding: 'src/a.ts:1 fix the crash', judgment: 'real_issue', reason: 'Fixed' },
+            { finding: 'src/a.ts:2 move the helper', judgment: 'intended', reason: 'One caller' },
+          ],
+        },
+        { round: 2, reviewUrl: null, bySeverity: {}, findings: [], decisions: [] },
+      ],
+    });
+    expect(await call('GET', '/api/tasks/9/review-rounds')).toEqual({ status: 404, body: { error: 'Task 9 not found' } });
   });
 });

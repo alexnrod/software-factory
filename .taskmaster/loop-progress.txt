@@ -453,3 +453,12 @@
 - Gate: typecheck, lint and test exit 0 (199 tests). docs/plan.md records the connection behaviour.
 - Learnings: `react-hooks/set-state-in-effect` rejects deriving state in an effect; the "adjust state during render" pattern (`if (cond) setX(...)`) passes. Test fakes for EventSource need `static CLOSED` and `readyState` if the test fires `onerror`.
 - Review: one Should fix (offline copy claimed 5 tries after an early browser close), fixed. One Nice to have not fixed: a collapsed run's log does not jump to the end when opened, only on the next event; task 39 rebuilds the log. No findings rejected.
+
+## Iteration 10, task 34 (done)
+
+- Added `GET /api/tasks/:id/review-rounds` (404 for an unknown task) and `reviews.listRoundsWithDecisions(taskId)` in `review-repository.ts`. Each round: `round`, `reviewUrl`, `createdAt`, `bySeverity` (count per severity string), `findings` (each with `resolution`: fixed, rejected or open) and `decisions` (finding, judgment, reason; all judgments, so the UI shows the declined ones).
+- Resolution matching: a decision of the same round whose `finding` equals `path:line` or starts with `path:line ` (the review-fix prompt's format). real_issue → fixed, false_positive/intended → rejected, no match → open. Severity stays the agent's free string; the UI maps must/should/nice to the design's labels.
+- Test in server.test.ts: empty list, counts, the three resolutions (including `a.ts:1` vs `a.ts:10`), a clean round, 404.
+- Gate: typecheck, lint and test exit 0 (200 tests).
+- Learnings: `push.test.ts` "notifies every subscription..." failed once and then passed twice. It is flaky because it expects the two subscriptions to be notified in a fixed order. It predates this task and was not fixed here.
+- Review: one Nice to have (unused `Resolution` export), fixed. No findings rejected.

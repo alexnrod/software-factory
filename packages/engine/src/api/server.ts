@@ -2,6 +2,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import type { Db } from '../db/connection.js';
 import { createApprovalRepository, type Decision } from '../db/repositories/approval-repository.js';
 import { createEpicRepository } from '../db/repositories/epic-repository.js';
+import { createReviewRepository } from '../db/repositories/review-repository.js';
 import { createProjectRepository } from '../db/repositories/project-repository.js';
 import { createRunRepository } from '../db/repositories/run-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
@@ -79,6 +80,7 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
   const runs = createRunRepository(db);
   const approvals = createApprovalRepository(db);
   const epics = createEpicRepository(db);
+  const reviews = createReviewRepository(db);
   const app = Fastify(options);
 
   app.setErrorHandler((error: { statusCode?: number; message: string; cause?: unknown }, request, reply) => {
@@ -145,6 +147,10 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
     return task;
   });
   app.get<Id>('/api/tasks/:id/runs', { schema: { params: idParams } }, (req) => runs.listByTask(req.params.id));
+  app.get<Id>('/api/tasks/:id/review-rounds', { schema: { params: idParams } }, async (req) => {
+    if (!(await tasks.findById(req.params.id))) throw notFound('Task', req.params.id);
+    return reviews.listRoundsWithDecisions(req.params.id);
+  });
   app.get<Id>('/api/tasks/:id/approvals', { schema: { params: idParams } }, (req) => approvals.listByTask(req.params.id));
 
   const decide = (decision: Decision, commentRequired: boolean) =>

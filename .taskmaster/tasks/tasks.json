@@ -538,8 +538,9 @@
         "testStrategy": "API tests: returns empty array for task with no reviews, returns rounds with findings grouped by severity, includes decisions with judgment and reason, 404 for unknown task.",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-12-20T19:22:33.891Z"
       },
       {
         "id": "35",
@@ -704,9 +705,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T19:19:26.145Z",
+      "lastModified": "2026-12-20T19:22:33.891Z",
       "taskCount": 45,
-      "completedCount": 36,
+      "completedCount": 37,
       "tags": [
         "master"
       ]
