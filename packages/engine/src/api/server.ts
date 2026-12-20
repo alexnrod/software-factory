@@ -1,6 +1,7 @@
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import type { Db } from '../db/connection.js';
 import { createApprovalRepository, type Decision } from '../db/repositories/approval-repository.js';
+import { createEpicRepository } from '../db/repositories/epic-repository.js';
 import { createProjectRepository } from '../db/repositories/project-repository.js';
 import { createRunRepository } from '../db/repositories/run-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
@@ -40,8 +41,25 @@ const taskBody = {
     title: text,
     description: { type: 'string' },
     priority: { type: 'string', enum: taskPriority.enumValues },
+    epicId: { type: 'integer', minimum: 1, maximum: 2147483647 },
   },
 } as const;
+
+const taskPatch = {
+  type: 'object',
+  required: ['epicId'],
+  additionalProperties: false,
+  properties: { epicId: { type: ['integer', 'null'], minimum: 1, maximum: 2147483647 } },
+} as const;
+
+const epicBody = {
+  type: 'object',
+  required: ['title'],
+  additionalProperties: false,
+  properties: { title: text, description: { type: 'string' } },
+} as const;
+
+const epicPatch = { ...epicBody, required: [], minProperties: 1 } as const;
 
 type Id = { Params: { id: number } };
 
@@ -60,6 +78,7 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
   const tasks = createTaskRepository(db);
   const runs = createRunRepository(db);
   const approvals = createApprovalRepository(db);
+  const epics = createEpicRepository(db);
   const app = Fastify(options);
 
   app.setErrorHandler((error: { statusCode?: number; message: string; cause?: unknown }, request, reply) => {
@@ -72,6 +91,27 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
   });
 
   const notFound = (what: string, id: number) => new HttpError(404, `${what} ${String(id)} not found`);
+  const assertEpic = async (epicId: number | null | undefined) => {
+    if (epicId != null && !(await epics.findById(epicId))) throw new HttpError(400, `Epic ${String(epicId)} not found`);
+  };
+
+  app.get('/api/epics', () => epics.listWithCounts());
+  app.post<{ Body: Parameters<typeof epics.create>[0] }>('/api/epics', { schema: { body: epicBody } }, async (req, reply) =>
+    reply.code(201).send(await epics.create(req.body)),
+  );
+  app.get<Id>('/api/epics/:id', { schema: { params: idParams } }, async (req) => {
+    const epic = await epics.describe(req.params.id);
+    if (!epic) throw notFound('Epic', req.params.id);
+    return epic;
+  });
+  app.patch<Id & { Body: Parameters<typeof epics.update>[1] }>(
+    '/api/epics/:id',
+    { schema: { params: idParams, body: epicPatch } },
+    async (req) => {
+      if (!(await epics.findById(req.params.id))) throw notFound('Epic', req.params.id);
+      return epics.update(req.params.id, req.body);
+    },
+  );
 
   app.get('/api/projects', () => projects.list());
   app.post<{ Body: Parameters<typeof projects.create>[0] }>('/api/projects', { schema: { body: projectBody } }, async (req, reply) =>
@@ -90,7 +130,14 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
   );
   app.post<{ Body: Parameters<typeof tasks.create>[0] }>('/api/tasks', { schema: { body: taskBody } }, async (req, reply) => {
     if (!(await projects.findById(req.body.projectId))) throw new HttpError(400, `Project ${String(req.body.projectId)} not found`);
+    await assertEpic(req.body.epicId);
     return reply.code(201).send(await tasks.create(req.body));
+  });
+  app.patch<Id & { Body: { epicId: number | null } }>('/api/tasks/:id', { schema: { params: idParams, body: taskPatch } }, async (req) => {
+    await assertEpic(req.body.epicId);
+    const task = await tasks.setEpic(req.params.id, req.body.epicId);
+    if (!task) throw notFound('Task', req.params.id);
+    return task;
   });
   app.get<Id>('/api/tasks/:id', { schema: { params: idParams } }, async (req) => {
     const task = await tasks.findById(req.params.id);

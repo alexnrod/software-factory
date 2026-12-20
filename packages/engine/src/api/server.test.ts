@@ -18,10 +18,10 @@ afterAll(async () => {
   await db.$client.end();
 });
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE projects, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE projects, epics, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
 });
 
-async function call(method: 'GET' | 'POST', url: string, payload?: object) {
+async function call(method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) {
   const res = await app.inject({ method, url, ...(payload && { payload }) });
   return { status: res.statusCode, body: res.json<unknown>() };
 }
@@ -77,6 +77,44 @@ describe('tasks', () => {
     expect((await call('POST', '/api/tasks', { projectId: 1, title: '' })).status).toBe(400);
     expect((await call('POST', '/api/tasks', { projectId: 1, title: 'X', priority: 'urgent' })).status).toBe(400);
     expect(await call('GET', '/api/tasks/9')).toEqual({ status: 404, body: { error: 'Task 9 not found' } });
+  });
+});
+
+describe('epics', () => {
+  it('creates, lists, describes and updates epics', async () => {
+    expect(await call('POST', '/api/epics', { title: 'Export' })).toMatchObject({ status: 201, body: { id: 1, title: 'Export', description: '' } });
+    await call('POST', '/api/projects', project);
+    expect(await call('POST', '/api/tasks', { projectId: 1, epicId: 1, title: 'A' })).toMatchObject({ status: 201, body: { epicId: 1 } });
+    await call('POST', '/api/tasks', { projectId: 1, title: 'B' });
+    expect(await call('GET', '/api/epics')).toMatchObject({ status: 200, body: [{ id: 1, taskCounts: { backlog: 1, done: 0 } }] });
+    expect(await call('GET', '/api/epics/1')).toMatchObject({
+      status: 200,
+      body: { title: 'Export', taskCounts: { backlog: 1 }, tasks: [{ title: 'A' }], cost: 0, tokens: 0, runs: 0 },
+    });
+    expect(await call('PATCH', '/api/epics/1', { description: '# Goal' })).toMatchObject({ status: 200, body: { title: 'Export', description: '# Goal' } });
+  });
+
+  it('moves a task into and out of an epic', async () => {
+    await call('POST', '/api/epics', { title: 'Export' });
+    await call('POST', '/api/projects', project);
+    await call('POST', '/api/tasks', { projectId: 1, title: 'A' });
+    expect(await call('PATCH', '/api/tasks/1', { epicId: 1 })).toMatchObject({ status: 200, body: { epicId: 1 } });
+    expect(await call('PATCH', '/api/tasks/1', { epicId: null })).toMatchObject({ status: 200, body: { epicId: null } });
+    expect(await call('PATCH', '/api/tasks/1', { epicId: 9 })).toEqual({ status: 400, body: { error: 'Epic 9 not found' } });
+    expect(await call('PATCH', '/api/tasks/9', { epicId: null })).toEqual({ status: 404, body: { error: 'Task 9 not found' } });
+    expect((await call('PATCH', '/api/tasks/1', {})).status).toBe(400);
+  });
+
+  it('rejects invalid epics and unknown ids', async () => {
+    await call('POST', '/api/projects', project);
+    expect((await call('POST', '/api/epics', { title: '' })).status).toBe(400);
+    expect((await call('POST', '/api/epics', {})).status).toBe(400);
+    expect(await call('POST', '/api/tasks', { projectId: 1, epicId: 9, title: 'A' })).toEqual({ status: 400, body: { error: 'Epic 9 not found' } });
+    expect(await call('GET', '/api/epics/9')).toEqual({ status: 404, body: { error: 'Epic 9 not found' } });
+    expect(await call('PATCH', '/api/epics/9', { title: 'X' })).toEqual({ status: 404, body: { error: 'Epic 9 not found' } });
+    await call('POST', '/api/epics', { title: 'Export' });
+    expect((await call('PATCH', '/api/epics/1', {})).status).toBe(400);
+    expect((await call('PATCH', '/api/epics/1', { title: '' })).status).toBe(400);
   });
 });
 

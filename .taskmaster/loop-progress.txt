@@ -412,3 +412,12 @@
 - Test `Shell.test.tsx`: route parsing, view attributes, aria-current and title, the theme toggle and its storage, connection states, N/Escape/Cancel for Create (ignored in an input and with Ctrl), B toggle and Escape closing the board drawer.
 - Gate: typecheck, lint and test exit 0 (186 tests). `npm run build --workspace=web` passes. docs/plan.md records the routes.
 - Review: no Must or Should fix findings. Two Nice to have findings were not fixed. Notifications already sent link to `#/tasks/<id>` and now open the overview. The old board cards pick up the design's `.card` CSS until task 38 replaces them. No findings were rejected.
+
+## Iteration 6, task 30 (done)
+
+- API in `packages/engine/src/api/server.ts`: `GET /api/epics` (each epic with `taskCounts`), `POST /api/epics` (title required, description optional), `GET /api/epics/:id` (epic, `taskCounts`, `tasks`, `cost`, `tokens`, `runs`), `PATCH /api/epics/:id` (title and/or description, at least one field). Task create accepts `epicId`. New `PATCH /api/tasks/:id {epicId: number | null}` moves a task into or out of an epic. An unknown epic gives 400 `Epic <id> not found`, and an unknown epic or task id in the path gives 404.
+- Repository: `epics.listWithCounts()`, `describe` extended with counts and run totals (the runs of the epic's tasks, with null cost or tokens of running runs counted as 0), and `tasks.setEpic`.
+- Deviations from the task text: `taskCounts` counts per task status, which is all ten statuses with zeros included. The PRD says "per board group", but the client maps statuses to groups (the design's epic progress bar is per status). There is no duration aggregate per epic, because the PRD asks only for cost, tokens and runs. Task PATCH only changes `epicId`, because nothing asks for edits to title or description.
+- Tests: server.test.ts (epics CRUD, counts, task epic move, 400/404 cases) and repositories.test.ts (describe with counts and run totals across two tasks, an empty epic, listWithCounts).
+- Gate: typecheck, lint and test exit 0 (189 tests).
+- Review: one Nice to have, not fixed: a PATCH on an unknown task with an unknown epic answers 400 for the epic instead of 404 for the task. Also not covered: edits to `epics` send no SSE notification. The epic UI task adds a trigger if it needs live epic edits.

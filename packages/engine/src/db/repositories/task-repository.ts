@@ -41,6 +41,10 @@ export function createTaskRepository(db: Db) {
     async setAttemptCount(id: number, attemptCount: number): Promise<void> {
       await db.update(tasks).set({ attemptCount }).where(eq(tasks.id, id));
     },
+    async setEpic(id: number, epicId: number | null): Promise<Task | undefined> {
+      const [task] = await db.update(tasks).set({ epicId }).where(eq(tasks.id, id)).returning();
+      return task;
+    },
     async setPrUrl(id: number, prUrl: string): Promise<void> {
       await db.update(tasks).set({ prUrl }).where(eq(tasks.id, id));
     },

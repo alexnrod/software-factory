@@ -5,6 +5,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { InvalidTransitionError } from '../../domain/task-state-machine.js';
 import { createDb } from '../connection.js';
+import { taskStatus } from '../schema.js';
 import { createApprovalRepository } from './approval-repository.js';
 import { createEpicRepository } from './epic-repository.js';
 import { createProjectRepository } from './project-repository.js';
@@ -132,7 +133,22 @@ describe('epic repository', () => {
     const b = await tasks.create({ projectId: p2.id, epicId: epic.id, title: 'B' });
     await tasks.create({ projectId: p1.id, title: 'No epic' });
     expect(await tasks.listByEpic(epic.id)).toEqual([a, b]);
-    expect(await epics.describe(epic.id)).toEqual({ ...epic, tasks: [a, b] });
+    await tasks.updateStatus(b.id, 'planning');
+    const b2 = await tasks.findById(b.id);
+    const r1 = await runs.create({ taskId: a.id, stage: 'planning' });
+    await runs.finish(r1.id, { status: 'succeeded', cost: 0.25, tokens: 1000, exitReason: null });
+    const r2 = await runs.create({ taskId: b.id, stage: 'planning' });
+    await runs.finish(r2.id, { status: 'failed', cost: 0.5, tokens: 3000, exitReason: 'x' });
+    await runs.create({ taskId: b.id, stage: 'planning' }); // still running, no cost yet
+    const counts = Object.fromEntries(taskStatus.enumValues.map((s) => [s, 0]));
+    const taskCounts = { ...counts, backlog: 1, planning: 1 };
+    expect(await epics.describe(epic.id)).toEqual({ ...epic, taskCounts, tasks: [a, b2], cost: 0.75, tokens: 4000, runs: 3 });
+    const empty = await epics.create({ title: 'Empty' });
+    expect(await epics.listWithCounts()).toEqual([
+      { ...epic, taskCounts },
+      { ...empty, taskCounts: counts },
+    ]);
+    expect(await epics.describe(empty.id)).toEqual({ ...empty, taskCounts: counts, tasks: [], cost: 0, tokens: 0, runs: 0 });
     expect(await epics.describe(99)).toBeUndefined();
   });
 
