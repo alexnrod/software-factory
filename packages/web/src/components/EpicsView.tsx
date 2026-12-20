@@ -55,6 +55,9 @@ function EpicPane({ epic, projects }: { epic: EpicDetail; projects: Map<number, 
       <header className="d-head">
         <div className="d-top">
           <a className="btn btn-quiet only-narrow" href="#/epics">
+            <Icon>
+              <path d="M10 4L6 8l4 4" />
+            </Icon>
             Epics
           </a>
           <span className="mono">E-{epic.id}</span>

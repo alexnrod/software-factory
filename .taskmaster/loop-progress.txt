@@ -531,3 +531,12 @@
 - Gate: typecheck, lint and test exit 0 (221 tests). docs/plan.md unchanged.
 - Learnings: a mutation run (breaking the fake's retry and approve transitions) is a quick way to show that an integration test that passes first time is not vacuous.
 - Review: no findings. None rejected.
+
+## Iteration 19, task 44 (done)
+
+- The responsive layout was already in place from tasks 36–43: the `@media (max-width: 899px)` block in styles.css is identical to design lines 383–414 (checked with diff), Shell sets `data-view` and `data-has-task` (covered by Shell.test), `.only-narrow` back links exist in TaskDetail and EpicsView, and `.dlg` already uses `min(620px, calc(100vw - 24px))` from the design.
+- The one gap: the design's back links carry icons. Added the back arrow to "Overview" and "Epics" and the X to the board's "Close", reusing `Icon` from TaskCard.
+- Deviations: no touch or visual tests. jsdom applies no media queries, so the test strategy's visual checks at 899px need a real browser, which the loop does not run.
+- Gate: typecheck, lint and test exit 0 (221 tests). `npm run build --workspace=web` passes. docs/plan.md unchanged.
+- Learnings: `diff <(...)` fails in the sandbox (/dev/fd not permitted); write both sides to $TMPDIR first. `pg_isready` is not installed.
+- Review: no findings. None rejected.

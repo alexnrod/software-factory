@@ -267,6 +267,7 @@ export function TaskDetail({ taskId, back, projects, epics }: { taskId: number; 
 
   const backLink = (
     <a className={back === "#/board" ? "btn btn-quiet" : "btn btn-quiet only-narrow"} href={back}>
+      <Icon>{back === "#/board" ? <path d="M4 4l8 8M12 4l-8 8" /> : <path d="M10 4L6 8l4 4" />}</Icon>
       {back === "#/board" ? "Close" : "Overview"}
     </a>
   );
