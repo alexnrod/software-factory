@@ -9,7 +9,7 @@ import { createProjectRepository } from './project-repository.js';
 import { createRunRepository } from './run-repository.js';
 import { createTaskRepository } from './task-repository.js';
 
-// shortcut: the only test file that touches factory_test; a second one needs its own database or fileParallelism off.
+// Test files share factory_test and truncate it, so `npm test` runs files one at a time (--no-file-parallelism).
 const db = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://factory:factory@127.0.0.1:54329/factory_test');
 const projects = createProjectRepository(db);
 const tasks = createTaskRepository(db);

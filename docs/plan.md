@@ -73,6 +73,8 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - TypeScript, npm workspaces, Fastify, Drizzle, `pg-boss`; Postgres 17 from `compose.yaml`, started by Alex, never by agents.
 - Tables: `projects`, `tasks`, `runs`, `run_events`, `approvals`.
 - Task states: `backlog → planning → awaiting_approval → implementing → verifying → reviewing → review → done`, plus `failed` and `rejected`.
+- CLI: `npm run build`, then `npx factory project add`, `task add`, `task list`, `task show`. `.env` at the working directory is loaded for `DATABASE_URL`.
+- Tests run one file at a time (`--no-file-parallelism`), because DB test files share `factory_test`.
 - Done when a CLI creates a task and lists the backlog.
 
 ### Phase 1: runner

@@ -11,8 +11,9 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint .",
-    "test": "vitest run",
-    "db:migrate": "npm run db:migrate --workspace=engine"
+    "test": "vitest run --no-file-parallelism",
+    "db:migrate": "npm run db:migrate --workspace=engine",
+    "build": "npm run build --workspace=engine"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

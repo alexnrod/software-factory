@@ -1,0 +1,68 @@
+import { fileURLToPath } from 'node:url';
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createDb } from '../db/connection.js';
+import { createTaskRepository } from '../db/repositories/task-repository.js';
+import { createProgram } from './program.js';
+
+const db = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://factory:factory@127.0.0.1:54329/factory_test');
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
+});
+afterAll(async () => {
+  await db.$client.end();
+});
+beforeEach(async () => {
+  await db.execute(sql`TRUNCATE projects, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
+});
+
+async function factory(...args: string[]): Promise<string> {
+  const lines: string[] = [];
+  await createProgram(db, (text) => lines.push(text)).parseAsync(args, { from: 'user' });
+  return lines.join('\n');
+}
+
+const addProject = () =>
+  factory('project', 'add', '--name', 'pet-diary', '--clone-path', '/tmp/pd', '--repo', 'alexnrod/pet-diary', '--check', 'npm test', 'npm run lint');
+
+describe('factory CLI', () => {
+  it('adds a project', async () => {
+    expect(await addProject()).toBe('Project 1 pet-diary added');
+    const [row] = (await db.execute(sql`SELECT * FROM projects`)).rows;
+    expect(row).toMatchObject({ github_repo: 'alexnrod/pet-diary', default_branch: 'main', check_commands: ['npm test', 'npm run lint'] });
+  });
+
+  it('adds a task in backlog', async () => {
+    await addProject();
+    expect(await factory('task', 'add', '--project', '1', '--title', 'Add export', '--priority', 'high')).toBe(
+      'Task 1 added to the backlog',
+    );
+    expect(await createTaskRepository(db).findById(1)).toMatchObject({ projectId: 1, status: 'backlog', priority: 'high', description: '' });
+  });
+
+  it('rejects a task for an unknown project', async () => {
+    await expect(factory('task', 'add', '--project', '9', '--title', 'X')).rejects.toThrow('Project 9 not found');
+  });
+
+  it('lists all tasks as a table', async () => {
+    expect(await factory('task', 'list')).toBe('No tasks');
+    await addProject();
+    await factory('task', 'add', '--project', '1', '--title', 'Add export');
+    await factory('task', 'add', '--project', '1', '--title', 'Fix crash', '--priority', 'low');
+    expect(await factory('task', 'list')).toBe(
+      ['ID  PROJECT  STATUS   PRIORITY  TITLE', '1   1        backlog  medium    Add export', '2   1        backlog  low       Fix crash'].join('\n'),
+    );
+  });
+
+  it('shows one task', async () => {
+    await addProject();
+    await factory('task', 'add', '--project', '1', '--title', 'Add export', '--description', 'CSV of all entries');
+    const out = await factory('task', 'show', '1');
+    expect(out).toContain('Title:       Add export');
+    expect(out).toContain('Status:      backlog');
+    expect(out).toContain('Description: CSV of all entries');
+    await expect(factory('task', 'show', '2')).rejects.toThrow('Task 2 not found');
+  });
+});

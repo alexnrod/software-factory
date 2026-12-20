@@ -25,6 +25,9 @@ export function createTaskRepository(db: Db) {
       const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
       return task;
     },
+    list(): Promise<Task[]> {
+      return db.select().from(tasks).orderBy(tasks.id);
+    },
     findByStatus(status: TaskStatus): Promise<Task[]> {
       return db.select().from(tasks).where(eq(tasks.status, status)).orderBy(tasks.id);
     },

@@ -1,0 +1,92 @@
+import { Command, InvalidArgumentError, Option } from 'commander';
+import type { Db } from '../db/connection.js';
+import { createProjectRepository } from '../db/repositories/project-repository.js';
+import { createTaskRepository } from '../db/repositories/task-repository.js';
+import { taskPriority } from '../db/schema.js';
+
+function id(value: string): number {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) throw new InvalidArgumentError('Not a positive integer.');
+  return n;
+}
+
+function table(rows: string[][]): string {
+  const widths = rows[0]?.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? '').length))) ?? [];
+  return rows.map((r) => r.map((c, i) => c.padEnd(widths[i] ?? 0)).join('  ').trimEnd()).join('\n');
+}
+
+export function createProgram(db: Db, log: (text: string) => void): Command {
+  const projects = createProjectRepository(db);
+  const tasks = createTaskRepository(db);
+  const program = new Command('factory').version('0.1.0');
+
+  const project = program.command('project').description('Manage projects');
+  project
+    .command('add')
+    .description('Add a target repository')
+    .requiredOption('--name <name>', 'Project name')
+    .requiredOption('--clone-path <path>', 'Local clone path')
+    .requiredOption('--repo <owner/repo>', 'GitHub repository')
+    .option('--branch <branch>', 'Default branch', 'main')
+    .option('--check <commands...>', 'Check commands, run in order')
+    .action(async (o: { name: string; clonePath: string; repo: string; branch: string; check?: string[] }) => {
+      const created = await projects.create({
+        name: o.name,
+        clonePath: o.clonePath,
+        githubRepo: o.repo,
+        defaultBranch: o.branch,
+        checkCommands: o.check ?? [],
+      });
+      log(`Project ${String(created.id)} ${created.name} added`);
+    });
+
+  const task = program.command('task').description('Manage tasks');
+  task
+    .command('add')
+    .description('Add a task to the backlog')
+    .requiredOption('--project <id>', 'Project ID', id)
+    .requiredOption('--title <title>', 'Task title')
+    .option('--description <description>', 'Task description', '')
+    .addOption(new Option('--priority <priority>', 'Priority').choices(taskPriority.enumValues).default('medium'))
+    .action(async (o: { project: number; title: string; description: string; priority: 'high' | 'medium' | 'low' }) => {
+      if (!(await projects.findById(o.project))) throw new Error(`Project ${String(o.project)} not found`);
+      const created = await tasks.create({
+        projectId: o.project,
+        title: o.title,
+        description: o.description,
+        priority: o.priority,
+      });
+      log(`Task ${String(created.id)} added to the backlog`);
+    });
+
+  task
+    .command('list')
+    .description('List all tasks')
+    .action(async () => {
+      const rows = (await tasks.list()).map((t) => [String(t.id), String(t.projectId), t.status, t.priority, t.title]);
+      log(rows.length ? table([['ID', 'PROJECT', 'STATUS', 'PRIORITY', 'TITLE'], ...rows]) : 'No tasks');
+    });
+
+  task
+    .command('show')
+    .description('Show one task')
+    .argument('<id>', 'Task ID', id)
+    .action(async (taskId: number) => {
+      const t = await tasks.findById(taskId);
+      if (!t) throw new Error(`Task ${String(taskId)} not found`);
+      const fields: [string, string][] = [
+        ['ID', String(t.id)],
+        ['Project', String(t.projectId)],
+        ['Title', t.title],
+        ['Status', t.status],
+        ['Priority', t.priority],
+        ['Attempts', String(t.attemptCount)],
+        ['Created', t.createdAt.toISOString()],
+        ['Description', t.description],
+        ['Plan', t.plan ?? ''],
+      ];
+      log(fields.map(([k, v]) => `${`${k}:`.padEnd(13)}${v}`).join('\n'));
+    });
+
+  return program;
+}

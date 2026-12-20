@@ -26,3 +26,6 @@ node_modules/
 
 # npm cache inside the repo for the agent sandbox
 .npm-cache/
+
+# Build output
+dist/

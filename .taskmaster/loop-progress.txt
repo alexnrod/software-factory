@@ -153,3 +153,13 @@
 - Gate: typecheck, lint and test exit 0 (58 tests).
 - Learnings: only one test file may touch `factory_test`, because vitest runs files in parallel and each file truncates the tables (marked `shortcut:`). A second DB test file needs `fileParallelism: false` or its own database. The drizzle-orm migrator shares `drizzle.__drizzle_migrations` with drizzle-kit, so the two do not conflict.
 - Review: one Should fix, fixed: the migrations path used `URL.pathname`, which breaks on a path with a space, so it now uses `fileURLToPath`. No findings rejected.
+
+## Iteration 8, task 7 (done)
+
+- Installed commander@14 in engine. `src/cli/program.ts` exports `createProgram(db, log)` with `project add` (`--name`, `--clone-path`, `--repo`, `--branch` default main, `--check <commands...>`), `task add` (`--project <id>`, `--title`, `--description`, `--priority` limited to the enum), `task list` (plain padded table) and `task show <id>`. `src/cli/index.ts` loads `.env` with `process.loadEnvFile()`, runs the program and closes the pool. Added `list()` to the task repository.
+- Build: `tsconfig.build.json` (emits `dist/`, excludes tests), engine `build` script, root `build` script, bin `factory` → `dist/cli/index.js`. `dist/` is in .gitignore and the ESLint ignores.
+- `npm test` now runs `vitest run --no-file-parallelism`, because `program.test.ts` and `repositories.test.ts` both truncate `factory_test`. The old `shortcut:` comment in repositories.test.ts is replaced.
+- Test `program.test.ts` against `factory_test`: project add with checks, task add in backlog, unknown project, list table, show and unknown task.
+- Gate: typecheck, lint and test exit 0 (63 tests). Manual: `npx --no -- factory task list` works against factory_test.
+- Learnings: after adding a workspace `bin`, `npm rebuild engine` creates the `node_modules/.bin/factory` link. `npx factory --version` prints npm's version; use `npx --no -- factory ...`. Commander's own errors (missing option, bad priority) call `process.exit`, so tests only cover errors thrown from actions.
+- Review: one Should fix, fixed: a duplicate project name printed Drizzle's "Failed query" text, so the CLI now prints the Postgres cause. No findings rejected.
