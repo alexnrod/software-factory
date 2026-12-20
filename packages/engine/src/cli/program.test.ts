@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '../db/connection.js';
+import { createApprovalRepository } from '../db/repositories/approval-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import { createProgram } from './program.js';
 
@@ -64,5 +65,28 @@ describe('factory CLI', () => {
     expect(out).toContain('Status:      backlog');
     expect(out).toContain('Description: CSV of all entries');
     await expect(factory('task', 'show', '2')).rejects.toThrow('Task 2 not found');
+  });
+
+  it('approves a task awaiting approval', async () => {
+    await addProject();
+    await createTaskRepository(db).create({ projectId: 1, title: 'Add export', status: 'awaiting_approval' });
+    expect(await factory('task', 'approve', '1')).toBe('Task 1 approved, moved to implementing');
+    expect((await createTaskRepository(db).findById(1))?.status).toBe('implementing');
+    expect(await createApprovalRepository(db).listByTask(1)).toMatchObject([{ decision: 'approve', comment: null }]);
+  });
+
+  it('rejects a task with a comment', async () => {
+    await addProject();
+    await createTaskRepository(db).create({ projectId: 1, title: 'Add export', status: 'awaiting_approval' });
+    expect(await factory('task', 'reject', '1', '--comment', 'Split it')).toBe('Task 1 rejected, moved to backlog');
+    expect((await createTaskRepository(db).findById(1))?.status).toBe('backlog');
+    expect(await createApprovalRepository(db).listByTask(1)).toMatchObject([{ decision: 'reject', comment: 'Split it' }]);
+  });
+
+  it('refuses to approve a task that is not awaiting approval', async () => {
+    await addProject();
+    await factory('task', 'add', '--project', '1', '--title', 'Add export');
+    await expect(factory('task', 'approve', '1')).rejects.toThrow('Task 1 is backlog, expected awaiting_approval');
+    await expect(factory('task', 'approve', '9')).rejects.toThrow('Task 9 not found');
   });
 });

@@ -9,9 +9,10 @@ export type Decision = Approval['decision'];
 export function createApprovalRepository(db: Db) {
   return {
     // Records the decision and moves the task in one transaction: approve → implementing, reject → backlog.
+    // Only from awaiting_approval: the state machine also allows review → implementing and failed → backlog.
     decide(taskId: number, decision: Decision, comment?: string): Promise<{ approval: Approval; task: Task }> {
       return db.transaction(async (tx) => {
-        const task = await setTaskStatus(tx, taskId, decision === 'approve' ? 'implementing' : 'backlog');
+        const task = await setTaskStatus(tx, taskId, decision === 'approve' ? 'implementing' : 'backlog', 'awaiting_approval');
         const [approval] = await tx.insert(approvals).values({ taskId, decision, comment }).returning();
         return { approval: approval as Approval, task };
       });

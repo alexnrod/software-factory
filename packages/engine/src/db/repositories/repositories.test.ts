@@ -29,7 +29,7 @@ beforeEach(async () => {
 const newProject = () =>
   projects.create({ name: 'pet-diary', clonePath: '/tmp/pet-diary', githubRepo: 'alexnrod/pet-diary' });
 
-async function taskIn(status: 'backlog' | 'awaiting_approval') {
+async function taskIn(status: 'backlog' | 'awaiting_approval' | 'review' | 'failed') {
   const project = await newProject();
   return tasks.create({ projectId: project.id, title: 'Add export', status });
 }
@@ -117,10 +117,14 @@ describe('approval repository', () => {
     expect(result.approval.comment).toBe('split it');
   });
 
-  it('rolls back when the task is not awaiting approval', async () => {
-    const task = await taskIn('backlog');
-    await expect(approvals.decide(task.id, 'approve')).rejects.toBeInstanceOf(InvalidTransitionError);
+  it.each([
+    ['backlog', 'approve'],
+    ['review', 'approve'],
+    ['failed', 'reject'],
+  ] as const)('refuses to decide on a task in %s', async (status, decision) => {
+    const task = await taskIn(status);
+    await expect(approvals.decide(task.id, decision)).rejects.toThrow(`Task ${String(task.id)} is ${status}, expected awaiting_approval`);
     expect(await approvals.listByTask(task.id)).toEqual([]);
-    expect((await tasks.findById(task.id))?.status).toBe('backlog');
+    expect((await tasks.findById(task.id))?.status).toBe(status);
   });
 });

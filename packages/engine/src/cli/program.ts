@@ -1,5 +1,6 @@
 import { Command, InvalidArgumentError, Option } from 'commander';
 import type { Db } from '../db/connection.js';
+import { createApprovalRepository } from '../db/repositories/approval-repository.js';
 import { createProjectRepository } from '../db/repositories/project-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import { taskPriority } from '../db/schema.js';
@@ -18,6 +19,7 @@ function table(rows: string[][]): string {
 export function createProgram(db: Db, log: (text: string) => void): Command {
   const projects = createProjectRepository(db);
   const tasks = createTaskRepository(db);
+  const approvals = createApprovalRepository(db);
   const program = new Command('factory').version('0.1.0');
 
   const project = program.command('project').description('Manage projects');
@@ -86,6 +88,26 @@ export function createProgram(db: Db, log: (text: string) => void): Command {
         ['Plan', t.plan ?? ''],
       ];
       log(fields.map(([k, v]) => `${`${k}:`.padEnd(13)}${v}`).join('\n'));
+    });
+
+  task
+    .command('approve')
+    .description('Approve the plan of a task awaiting approval')
+    .argument('<id>', 'Task ID', id)
+    .option('--comment <comment>', 'Comment')
+    .action(async (taskId: number, o: { comment?: string }) => {
+      await approvals.decide(taskId, 'approve', o.comment);
+      log(`Task ${String(taskId)} approved, moved to implementing`);
+    });
+
+  task
+    .command('reject')
+    .description('Reject the plan of a task awaiting approval')
+    .argument('<id>', 'Task ID', id)
+    .requiredOption('--comment <comment>', 'Why the plan is rejected')
+    .action(async (taskId: number, o: { comment: string }) => {
+      await approvals.decide(taskId, 'reject', o.comment);
+      log(`Task ${String(taskId)} rejected, moved to backlog`);
     });
 
   return program;

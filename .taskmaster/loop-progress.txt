@@ -219,3 +219,14 @@
 - Gate: typecheck, lint and test exit 0 (88 tests).
 - Learnings: the watcher test needs a real worktree to check its removal; it reuses the bare-remote setup from task-runner.test.ts.
 - Review: two Nice to have, not fixed. A failed push after a successful fix is not retried; the commit stays in the worktree. Test setup is duplicated across three files. No findings rejected.
+
+## Iteration 14, task 17 (done)
+
+- Added `factory task approve <id> [--comment]` and `factory task reject <id> --comment` to `packages/engine/src/cli/program.ts`. Both call `approvals.decide`. The task id is a positional argument, like `task show`, instead of `--id`.
+- Fixed `decide`: the state machine also allows `review → implementing` (and verifying/reviewing → implementing) and `failed → backlog`, so a CLI approve on a task in review would have passed. `setTaskStatus(tx, id, next, from?)` now takes an optional required current state, checked under the row lock; `decide` passes `awaiting_approval`. The error is `Task <id> is <status>, expected awaiting_approval`.
+- Runner enforcement already existed (task 16: the runner's stage check, covered by planning-stage.test.ts), so no runner change.
+- Tests: program.test.ts covers approve, reject with comment, approve on a backlog task and on an unknown task. repositories.test.ts now refuses decide from backlog, review and failed, and checks the rollback.
+- Gate: typecheck, lint and test exit 0 (93 tests).
+- Open: approve moves the task to implementing but nothing enqueues the implementing job yet. The engine entrypoint (or the API task) must enqueue it after `decide`.
+- Not committed: `compose.yaml` has an uncommitted edit by Alex (postgres 19.0-alpine, volume path `/var/lib/postgresql`). I left it out of this commit.
+- Review: no findings.

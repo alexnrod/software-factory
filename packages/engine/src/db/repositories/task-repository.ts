@@ -7,9 +7,10 @@ export type Task = typeof tasks.$inferSelect;
 export type NewTask = typeof tasks.$inferInsert;
 
 // Locks the row so two concurrent transitions cannot both pass the state machine check.
-export async function setTaskStatus(tx: Tx, id: number, next: TaskStatus): Promise<Task> {
+export async function setTaskStatus(tx: Tx, id: number, next: TaskStatus, from?: TaskStatus): Promise<Task> {
   const [task] = await tx.select().from(tasks).where(eq(tasks.id, id)).for('update');
   if (!task) throw new Error(`Task ${String(id)} not found`);
+  if (from && task.status !== from) throw new Error(`Task ${String(id)} is ${task.status}, expected ${from}`);
   transition(task.status, next);
   const [updated] = await tx.update(tasks).set({ status: next }).where(eq(tasks.id, id)).returning();
   return updated as Task;
