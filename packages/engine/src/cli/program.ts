@@ -1,6 +1,7 @@
 import { Command, InvalidArgumentError, Option } from 'commander';
 import type { Db } from '../db/connection.js';
 import { createApprovalRepository } from '../db/repositories/approval-repository.js';
+import { createEpicRepository } from '../db/repositories/epic-repository.js';
 import { createProjectRepository } from '../db/repositories/project-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import { taskPriority } from '../db/schema.js';
@@ -20,6 +21,7 @@ export function createProgram(db: Db, log: (text: string) => void): Command {
   const projects = createProjectRepository(db);
   const tasks = createTaskRepository(db);
   const approvals = createApprovalRepository(db);
+  const epics = createEpicRepository(db);
   const program = new Command('factory').version('0.1.0');
 
   const project = program.command('project').description('Manage projects');
@@ -44,6 +46,25 @@ export function createProgram(db: Db, log: (text: string) => void): Command {
       log(`Project ${String(created.id)} ${created.name} added`);
     });
 
+  const epic = program.command('epic').description('Manage epics');
+  epic
+    .command('add')
+    .description('Create an epic')
+    .requiredOption('--title <title>', 'Epic title')
+    .option('--description <description>', 'Epic description', '')
+    .action(async (o: { title: string; description: string }) => {
+      const created = await epics.create({ title: o.title, description: o.description });
+      log(`Epic ${String(created.id)} created`);
+    });
+
+  epic
+    .command('list')
+    .description('List all epics')
+    .action(async () => {
+      const rows = (await epics.list()).map((e) => [String(e.id), e.title]);
+      log(rows.length ? table([['ID', 'TITLE'], ...rows]) : 'No epics');
+    });
+
   const task = program.command('task').description('Manage tasks');
   task
     .command('add')
@@ -52,13 +73,16 @@ export function createProgram(db: Db, log: (text: string) => void): Command {
     .requiredOption('--title <title>', 'Task title')
     .option('--description <description>', 'Task description', '')
     .addOption(new Option('--priority <priority>', 'Priority').choices(taskPriority.enumValues).default('medium'))
-    .action(async (o: { project: number; title: string; description: string; priority: 'high' | 'medium' | 'low' }) => {
+    .option('--epic <id>', 'Epic ID', id)
+    .action(async (o: { project: number; title: string; description: string; priority: 'high' | 'medium' | 'low'; epic?: number }) => {
       if (!(await projects.findById(o.project))) throw new Error(`Project ${String(o.project)} not found`);
+      if (o.epic !== undefined && !(await epics.findById(o.epic))) throw new Error(`Epic ${String(o.epic)} not found`);
       const created = await tasks.create({
         projectId: o.project,
         title: o.title,
         description: o.description,
         priority: o.priority,
+        epicId: o.epic ?? null,
       });
       log(`Task ${String(created.id)} added to the backlog`);
     });

@@ -16,7 +16,7 @@ afterAll(async () => {
   await db.$client.end();
 });
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE projects, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE epics, projects, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
 });
 
 async function factory(...args: string[]): Promise<string> {
@@ -51,6 +51,24 @@ describe('factory CLI', () => {
 
   it('rejects a task for an unknown project', async () => {
     await expect(factory('task', 'add', '--project', '9', '--title', 'X')).rejects.toThrow('Project 9 not found');
+  });
+
+  it('adds and lists epics', async () => {
+    expect(await factory('epic', 'list')).toBe('No epics');
+    expect(await factory('epic', 'add', '--title', 'Export', '--description', 'All exports')).toBe('Epic 1 created');
+    await factory('epic', 'add', '--title', 'Sync');
+    expect(await factory('epic', 'list')).toBe(['ID  TITLE', '1   Export', '2   Sync'].join('\n'));
+    const [row] = (await db.execute(sql`SELECT description FROM epics WHERE id = 1`)).rows;
+    expect(row).toEqual({ description: 'All exports' });
+  });
+
+  it('adds a task to an epic', async () => {
+    await addProject();
+    await factory('epic', 'add', '--title', 'Export');
+    await factory('task', 'add', '--project', '1', '--title', 'CSV', '--epic', '1');
+    expect((await createTaskRepository(db).findById(1))?.epicId).toBe(1);
+    await expect(factory('task', 'add', '--project', '1', '--title', 'X', '--epic', '9')).rejects.toThrow('Epic 9 not found');
+    expect(await createTaskRepository(db).findById(2)).toBeUndefined();
   });
 
   it('lists all tasks as a table', async () => {

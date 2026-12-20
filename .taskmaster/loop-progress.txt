@@ -481,3 +481,10 @@
 - Gate: typecheck, lint and test exit 0 (205 tests). `npm run build --workspace=web` passes. docs/plan.md updated.
 - Learnings: Python `s.index('beforeEach')` hits the vitest import line first; anchor on `beforeEach(() =>`. A detail fake missing `cost` crashes the whole Overview tree in jsdom, so keep detail fakes complete.
 - Review: one Nice to have (redundant `key` on DecisionBar), fixed. None rejected.
+
+## Iteration 13, task 31 (done)
+
+- `program.ts`: `factory epic add --title [--description]` prints `Epic <id> created`; `factory epic list` prints an ID/TITLE table or `No epics`; `factory task add --epic <id>` sets `epicId` and fails with `Epic <id> not found` before creating anything. Reuses `createEpicRepository` and the existing `id`/`table` helpers.
+- Tests in program.test.ts: add and list epics (with description stored), task linked to an epic, unknown epic rejected with no task created. The truncate now includes `epics`.
+- Gate: typecheck, lint and test exit 0 (207 tests). docs/plan.md unchanged.
+- Review: no findings. None rejected.
