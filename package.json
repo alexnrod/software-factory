@@ -1,0 +1,20 @@
+{
+  "name": "software-factory",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "db:migrate": "npm run db:migrate --workspace=engine"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

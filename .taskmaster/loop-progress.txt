@@ -1,0 +1,48 @@
+
+# Taskmaster Loop Progress
+# Started: 2026-12-20T15:38:33.552Z
+# Preset: .taskmaster/prompts/bootstrap.md
+# Max Iterations: 30
+
+---
+
+## Iteration 1, task 1 (BLOCKED by sandbox)
+
+- Wrote the workspace files, uncommitted: package.json (packageManager pnpm@12.15.0, root scripts), pnpm-workspace.yaml, .node-version (22), tsconfig.base.json (strict), packages/engine and packages/web with package.json, tsconfig.json and src/index.ts. Root `typecheck` runs `pnpm -r typecheck` because a root `tsc --noEmit` with project references checks nothing.
+- Blocker: every pnpm install (`pnpm install`, `pnpm add -Dw typescript@5`) fails with ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK: `Failed to open the store operation lock at "pnpm-store-operation-locks": Operation not permitted (os error 1)`. The store dir ~/Library/pnpm/store/v11 is writable (touch works) and no file of that name exists, so pnpm 12 most likely opens a POSIX named semaphore or shared-memory lock, which the macOS Seatbelt sandbox denies. Not worked around.
+- Needed from Alex: allow pnpm's store lock in the sandbox (e.g. add `pnpm *` to `sandbox.excludedCommands`, like `docker compose *`), or pin an older pnpm without this lock. Then the loop resumes task 1: install typescript@5 (root) and @types/node@22 (engine), run `pnpm typecheck` and `pnpm ls -r --depth 0`, review, commit.
+
+---
+
+---
+# Loop Complete: 2026-12-20T15:39:40.072Z
+- Total iterations: 1
+- Tasks completed: 0
+- Final status: blocked
+
+[16:44:04] Unblocked by Alex: switched to npm workspaces (pnpm 12 store lock is blocked by the sandbox). PRD, plan, loop prompt and task 1 updated; .npmrc keeps the npm cache in .npm-cache.
+
+# Taskmaster Loop Progress
+# Started: 2026-12-20T15:44:14.338Z
+# Preset: .taskmaster/prompts/bootstrap.md
+# Max Iterations: 30
+
+---
+
+## Iteration 1, task 1 (done)
+
+- Did all five subtasks of task 1 as one change, because each is one step of the same package.json edit. Root package.json now has `workspaces: ["packages/*"]`, has no `packageManager` field and no `db:up`, and its scripts run `npm run typecheck --workspaces` and `npm run db:migrate --workspace=engine`. Installed typescript@5 at the root and @types/node@22 in engine, and committed package-lock.json.
+- Gate: `npm run typecheck` exits 0, and exits 2 when a type error is added. `npm ls --workspaces` lists engine and web. lint, test and db:migrate cannot run yet: ESLint, Vitest and the engine `db:migrate` script come in later tasks.
+- Learnings: npm installs work in the sandbox. Use `--workspace=<name>` to add a dependency to one package. In this shell `ls` is aliased, so use `/bin/ls`.
+- `.claude/settings.json` still allows writes to `~/Library/pnpm` paths. Those entries are harmless leftovers. The agent cannot write to that file, so Alex can remove them.
+- Review: no findings.
+
+- BLOCKED at commit: `git commit` fails with `gpg: signing failed: No secret key`, because commit signing is enabled and the sandbox hides ~/.gnupg. I did not work around it with --no-gpg-sign. The task 1 change is staged but not committed, and task 1 is already marked done in tasks.json.
+- Needed from Alex: either allow GPG in the sandbox by adding ~/.gnupg to `sandbox.filesystem.allowRead` and allowing writes to it, or turn off signing for this repo with `git config commit.gpgsign false`. Then commit the staged change: `git add -A && git commit -m "build: set up npm workspaces with engine and web packages (task 1)"`.
+
+
+---
+# Loop Complete: 2026-12-20T15:45:40.025Z
+- Total iterations: 1
+- Tasks completed: 0
+- Final status: blocked
