@@ -208,3 +208,14 @@
 - Open for task 17: "edit the task and plan again" needs an `awaiting_approval → planning` edge, or a reject to backlog followed by planning again.
 - Gate: typecheck, lint and test exit 0 (79 tests).
 - Review: two Should fix findings, both fixed. The failed-run update wrote every column back; it now writes only the result fields. Braces in the prose broke the parse; it now starts at the last `{"plan"`. No findings rejected.
+
+## Iteration 13, task 15 (done)
+
+- Added `packages/engine/src/runner/pr-manager.ts`: `createPRManager(gitHost, worktrees).open(task, project)` pushes the task branch and opens the PR against the default branch, with body `Implements factory task #<id>.` plus the description. It does not change the task status: the task stays in `reviewing`, and the review stage (task 27) moves it to `review`.
+- Added `packages/engine/src/jobs/pr-watcher.ts`: `createPRWatcher(db, { gitHost, worktrees, agent, turnLimit, timeoutMs }).checkPRs()` polls each task in `review` through `getPRByBranch`. Merged goes to `done` and closed goes to `rejected`; both remove the worktree if it exists and keep the branch. For a failed check, it takes the first failed check name without an earlier fix run, fetches its log (last 20k chars), resumes the newest implementing or verifying session (a fresh run if there is none) as a `verifying` run with `check_name` set, and pushes if the run succeeded. An error on one task is logged and does not stop the others.
+- GitHost: `PR.failedChecks` ({name, url}) comes from `statusCheckRollup`. Added `getCheckLog` (real: `gh run view --job <id> --log-failed`, with the job id taken from the Actions details URL; '' for other checks) and `splitRepo`. The fake has `checkLogs` keyed by check name.
+- Schema: `runs.check_name`, migration `0002_run_check_name.sql`, applied to `factory`. Tests migrate `factory_test`. Added `runs.latestSessionId(taskId)`.
+- Deviations: one attempt per check name, not per check run, so a check that keeps failing cannot loop the agent. A check that fails again stays for the human, because `review → failed` is not a valid transition. Nothing wires `open` after the verify loop or calls `checkPRs` periodically yet: there is no engine entrypoint task. Task 26 or the entrypoint calls `checkPRs` between jobs of the one worker. A pg-boss schedule would run agents in parallel with run jobs.
+- Gate: typecheck, lint and test exit 0 (88 tests).
+- Learnings: the watcher test needs a real worktree to check its removal; it reuses the bare-remote setup from task-runner.test.ts.
+- Review: two Nice to have, not fixed. A failed push after a successful fix is not retried; the commit stays in the worktree. Test setup is duplicated across three files. No findings rejected.

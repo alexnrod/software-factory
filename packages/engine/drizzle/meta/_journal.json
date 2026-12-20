@@ -15,6 +15,13 @@
       "when": 1797787862004,
       "tag": "0001_run_heartbeat",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797788488355,
+      "tag": "0002_run_check_name",
+      "breakpoints": true
     }
   ]
 }

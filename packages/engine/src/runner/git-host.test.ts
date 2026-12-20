@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeGitHost } from './fake-git-host.js';
-import { toPR, type GhPR } from './git-host.js';
+import { splitRepo, toPR, type GhPR } from './git-host.js';
 
 const gh = (statusCheckRollup: GhPR['statusCheckRollup'], state: GhPR['state'] = 'OPEN'): GhPR => ({
   number: 7,
@@ -19,7 +19,20 @@ describe('toPR', () => {
       branch: 'factory/7-x',
       state: 'merged',
       checksStatus: 'passed',
+      failedChecks: [],
     });
+  });
+
+  it('lists failed check runs and commit statuses with their details url', () => {
+    const pr = toPR(gh([
+      { status: 'COMPLETED', conclusion: 'FAILURE', name: 'build', detailsUrl: 'https://github.com/o/r/actions/runs/1/job/2' },
+      { status: 'COMPLETED', conclusion: 'SUCCESS', name: 'lint', detailsUrl: 'https://x/lint' },
+      { state: 'ERROR', context: 'ci/legacy', targetUrl: 'https://ci/3' },
+    ]));
+    expect(pr.failedChecks).toEqual([
+      { name: 'build', url: 'https://github.com/o/r/actions/runs/1/job/2' },
+      { name: 'ci/legacy', url: 'https://ci/3' },
+    ]);
   });
 
   it.each([
@@ -34,6 +47,13 @@ describe('toPR', () => {
     ['an errored commit status', [{ state: 'ERROR' }], 'failed'],
   ])('reports %s as %s', (_name, rollup, expected) => {
     expect(toPR(gh(rollup)).checksStatus).toBe(expected);
+  });
+});
+
+describe('splitRepo', () => {
+  it('splits owner/repo and rejects anything else', () => {
+    expect(splitRepo('alexnrod/pet-diary')).toEqual(['alexnrod', 'pet-diary']);
+    for (const bad of ['pet-diary', 'a/b/c', '/b', 'a/']) expect(() => splitRepo(bad)).toThrow('owner/repo');
   });
 });
 

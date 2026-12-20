@@ -68,6 +68,7 @@ export const runs = pgTable('runs', {
   cost: doublePrecision('cost'), // USD, from the result event
   tokens: integer('tokens'),
   exitReason: text('exit_reason'),
+  checkName: text('check_name'), // the PR check a watcher fix run tried to fix; each check gets one attempt
 });
 
 export const runEvents = pgTable(

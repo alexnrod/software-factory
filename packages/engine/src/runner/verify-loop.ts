@@ -9,7 +9,7 @@ import { errorMessage, failed, recordEvents } from './task-runner.js';
 
 const sh = promisify(exec);
 // shortcut: only the tail of a long check log goes back to the agent; send a file path if the tail is not enough.
-const MAX_OUTPUT_CHARS = 20_000;
+export const MAX_OUTPUT_CHARS = 20_000;
 
 export interface VerifyLoopOptions {
   agent: AgentDriver;

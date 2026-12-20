@@ -88,7 +88,8 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 
 - Steps 5–6 of the runner.
 - Verify: each attempt runs the checks (a check gets the agent's time limit); a failure resumes the session as a `verifying` run with the failing command and the tail of its output. Passing checks move the task to `reviewing`, because review rounds come before `review`. Three failed attempts or a failed resume move it to `failed`.
-- Watch the GitHub Actions checks on the PR; one fix attempt per failed check.
+- Watch the GitHub Actions checks on the PR; one fix attempt per failed check name (`runs.check_name`), resuming the newest implementing or verifying session with the check's failed log, then pushing. A check that fails again stays for the human.
+- The PR watcher polls tasks in `review` between jobs of the one worker, so agent runs stay one at a time.
 - Merged PR → `done`; closed PR → `rejected`.
 - Done when a pet-diary task ends as a green PR without manual input.
 

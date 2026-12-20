@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../connection.js';
 import { runEvents, runs } from '../schema.js';
 
@@ -39,6 +39,17 @@ export function createRunRepository(db: Db) {
     },
     listEvents(runId: number): Promise<RunEventRow[]> {
       return db.select().from(runEvents).where(eq(runEvents.runId, runId)).orderBy(asc(runEvents.sequence));
+    },
+    /** Session of the newest implementing or verifying run with a result; review runs are fresh sessions. */
+    async latestSessionId(taskId: number): Promise<string | undefined> {
+      const [row] = await db
+        .select({ payload: runEvents.payload })
+        .from(runEvents)
+        .innerJoin(runs, eq(runs.id, runEvents.runId))
+        .where(and(eq(runs.taskId, taskId), inArray(runs.stage, ['implementing', 'verifying']), eq(runEvents.eventType, 'result')))
+        .orderBy(desc(runEvents.id))
+        .limit(1);
+      return (row?.payload as { sessionId?: string } | undefined)?.sessionId;
     },
   };
 }

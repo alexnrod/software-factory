@@ -9,6 +9,13 @@ export interface PR {
   branch: string;
   state: 'open' | 'merged' | 'closed';
   checksStatus: 'pending' | 'passed' | 'failed';
+  failedChecks: FailedCheck[];
+}
+
+/** A failed check run or commit status; the url is the run's details page and is unique per run. */
+export interface FailedCheck {
+  name: string;
+  url: string;
 }
 
 export interface CreatePROptions {
@@ -25,6 +32,14 @@ export interface GitHost {
   createPR(options: CreatePROptions): Promise<PR>;
   getPR(owner: string, repo: string, number: number): Promise<PR>;
   getPRByBranch(owner: string, repo: string, branch: string): Promise<PR | null>;
+  /** The failed log lines of a check; empty when the check is not a GitHub Actions job. */
+  getCheckLog(owner: string, repo: string, check: FailedCheck): Promise<string>;
+}
+
+export function splitRepo(githubRepo: string): [owner: string, repo: string] {
+  const [owner, repo, ...rest] = githubRepo.split('/');
+  if (!owner || !repo || rest.length) throw new Error(`githubRepo must be owner/repo, got '${githubRepo}'`);
+  return [owner, repo];
 }
 
 // One entry of `gh pr view --json statusCheckRollup`: a check run has status/conclusion, a commit status has state.
@@ -32,6 +47,10 @@ interface Check {
   status?: string;
   conclusion?: string;
   state?: string;
+  name?: string;
+  context?: string;
+  detailsUrl?: string;
+  targetUrl?: string;
 }
 
 export interface GhPR {
@@ -45,11 +64,15 @@ export interface GhPR {
 const FAILED = new Set(['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE']);
 
 export function toPR(gh: GhPR): PR {
-  const results = (gh.statusCheckRollup ?? []).map((c) =>
+  const checks = gh.statusCheckRollup ?? [];
+  const results = checks.map((c) =>
     c.status && c.status !== 'COMPLETED' ? 'PENDING' : (c.conclusion ?? c.state ?? 'PENDING'),
   );
+  const failedChecks = checks
+    .filter((_c, i) => FAILED.has(results[i] ?? ''))
+    .map((c) => ({ name: c.name ?? c.context ?? '', url: c.detailsUrl ?? c.targetUrl ?? '' }));
   let checksStatus: PR['checksStatus'] = 'passed';
-  if (results.some((r) => FAILED.has(r))) checksStatus = 'failed';
+  if (failedChecks.length) checksStatus = 'failed';
   // No checks yet usually means they have not registered, so never report that as green.
   else if (results.length === 0 || results.some((r) => r === 'PENDING' || r === 'EXPECTED')) checksStatus = 'pending';
   return {
@@ -58,6 +81,7 @@ export function toPR(gh: GhPR): PR {
     branch: gh.headRefName,
     state: gh.state.toLowerCase() as PR['state'],
     checksStatus,
+    failedChecks,
   };
 }
 
@@ -90,5 +114,11 @@ export class RealGitHost implements GitHost {
     const out = await gh(['pr', 'list', '--repo', `${owner}/${repo}`, '--head', branch, '--state', 'all', '--limit', '1', '--json', FIELDS]);
     const [pr] = JSON.parse(out) as GhPR[];
     return pr ? toPR(pr) : null;
+  }
+
+  async getCheckLog(owner: string, repo: string, check: FailedCheck): Promise<string> {
+    const job = /\/actions\/runs\/\d+\/job\/(\d+)/.exec(check.url)?.[1];
+    if (!job) return '';
+    return gh(['run', 'view', '--job', job, '--log-failed', '--repo', `${owner}/${repo}`]);
   }
 }
