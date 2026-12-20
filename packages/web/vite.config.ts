@@ -18,8 +18,8 @@ export default defineConfig({
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },
         ],
       },
-      // The app shell is cached; /api and /api/events always go to the network.
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
+      // The app shell is cached; /api and /api/events always go to the network. push-sw.js shows push notifications.
+      workbox: { navigateFallbackDenylist: [/^\/api\//], importScripts: ["push-sw.js"] },
     }),
   ],
   server: { proxy: { "/api": "http://127.0.0.1:3000" } },

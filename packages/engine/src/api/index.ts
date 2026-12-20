@@ -1,4 +1,5 @@
 import { createDb } from '../db/connection.js';
+import { pushFromEnv } from './push.js';
 import { createServer } from './server.js';
 
 try {
@@ -8,7 +9,7 @@ try {
 }
 
 const db = createDb();
-const app = createServer(db, { logger: true });
+const app = createServer(db, { logger: true }, pushFromEnv());
 app.addHook('onClose', () => db.$client.end());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void app.close());
 // 127.0.0.1 by default: there is no authentication, the network layer restricts access.

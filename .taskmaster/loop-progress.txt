@@ -336,3 +336,15 @@
 - Gate: typecheck, lint and test exit 0 (158 tests).
 - Learnings: `FormEvent` is deprecated in the React 19 types (typed lint fails); use `SyntheticEvent`. jsdom enforces `required` on submit, so a test can check that the form blocks an empty comment. Type a `vi.fn` with a generic (`vi.fn<(url: string, init: RequestInit) => Promise<Response>>`) instead of unused `_args`. Prettier is not part of the gate, and existing files are not formatted with it.
 - Review: one Nice to have, not fixed: retry maps every error to 409, the same as approve and reject (task 18).
+
+## Iteration 28, task 24 (done)
+
+- Installed web-push (engine) and @types/web-push (dev). Migration `0006_push_subscriptions.sql` (generated, then extended by hand): table `push_subscriptions` (endpoint unique, p256dh, auth) and trigger `tasks_status_notify`, which runs `AFTER UPDATE OF status ... WHEN (OLD.status IS DISTINCT FROM NEW.status)` and sends `{id, status}` on channel `task_status_changes`. Applied to `factory`; tests migrate `factory_test`.
+- Added `packages/engine/src/api/push.ts`: `pushFromEnv()` (VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY, optional VAPID_SUBJECT; undefined = push off), `pushMessage(task, status)` (Plan ready / PR ready with `pr_url` / Task failed) and `registerPush(app, db, push)`: `GET /api/push/key` (404 when off), `POST /api/push/subscribe` (upsert by endpoint). With push on, it holds its own LISTEN connection and sends to every subscription; 404/410 deletes the subscription. `createServer(db, options, push?)`; `api/index.ts` passes `pushFromEnv()`.
+- Web: `public/push-sw.js` (push → showNotification, click → openWindow(url)) is loaded through `workbox.importScripts`, so VitePWA stays on `generateSW`. `PushButton.tsx` on the board: "Enable notifications" while permission is `default`; once granted, it subscribes on every load (idempotent) and posts the subscription; hidden without PushManager (iOS outside the installed app) or when denied.
+- Deviations: triggered by a DB trigger and not by "state machine hooks", so every writer (runner, CLI, API) is covered with no code in the runner. Sending lives in the API process, so no notifications while the API is down. No unsubscribe endpoint.
+- Tests: push.test.ts (key, 404 when off, upsert and 400, the three notifications to two subscriptions, no push for other statuses or for non-status updates, 410 removes the subscription, pushFromEnv) and PushButton.test.tsx (permission → subscribe with server key → POST, re-subscribe when granted, hidden when denied/unsupported, error on 404 key).
+- Gate: typecheck, lint and test exit 0 (169 tests). `npm run build` emits `sw.js` with `importScripts("push-sw.js")`.
+- Learnings: a typed lint flags `() => app.log.error(...)` (no-confusing-void-expression); use braces. `class {}` as a stub fails no-extraneous-class; use a function. jsdom has no `navigator.serviceWorker`; define it with `Object.defineProperty(..., { configurable: true })` and delete it after each test.
+- Manual for Alex: generate keys with `npx web-push generate-vapid-keys`, put them in `.env`; push needs HTTPS (or localhost) and on iOS the installed app.
+- Review: no findings.

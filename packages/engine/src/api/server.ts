@@ -5,6 +5,7 @@ import { createProjectRepository } from '../db/repositories/project-repository.j
 import { createRunRepository } from '../db/repositories/run-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import { taskPriority, taskStatus, type TaskStatus } from '../db/schema.js';
+import { type Push, registerPush } from './push.js';
 import { registerEvents } from './sse.js';
 
 const idParams = {
@@ -53,7 +54,7 @@ class HttpError extends Error {
 }
 
 /** REST API under /api. Unknown body fields are dropped (Fastify's default `removeAdditional`). Errors reply `{ error }` with 400 (invalid input), 404 (unknown id) or 409 (conflict). */
-export function createServer(db: Db, options: FastifyServerOptions = {}) {
+export function createServer(db: Db, options: FastifyServerOptions = {}, push?: Push) {
   const projects = createProjectRepository(db);
   const tasks = createTaskRepository(db);
   const runs = createRunRepository(db);
@@ -138,6 +139,7 @@ export function createServer(db: Db, options: FastifyServerOptions = {}) {
     return run;
   });
   void app.register((instance) => registerEvents(instance, db.$client));
+  void app.register((instance) => registerPush(instance, db, push));
 
   app.get<Id>('/api/runs/:id/events', { schema: { params: idParams } }, (req) => runs.listEvents(req.params.id));
 

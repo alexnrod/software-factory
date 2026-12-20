@@ -43,6 +43,13 @@
       "when": 1797790471757,
       "tag": "0005_task_pr_url",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797790844271,
+      "tag": "0006_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

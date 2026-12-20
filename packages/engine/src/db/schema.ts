@@ -123,3 +123,12 @@ export const reviewDecisions = pgTable('review_decisions', {
   reason: text('reason').notNull(),
   createdAt: createdAt(),
 });
+
+// One row per browser that enabled notifications; the endpoint identifies it.
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: serial('id').primaryKey(),
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  createdAt: createdAt(),
+});

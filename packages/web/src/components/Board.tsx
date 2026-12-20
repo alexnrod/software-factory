@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./Board.css";
 import { NewTaskForm } from "./NewTaskForm";
+import { PushButton } from "./PushButton";
 
 export interface Task {
   id: number;
@@ -78,6 +79,7 @@ export function Board() {
   return (
     <main className="board">
       {error && <p role="alert">{error}</p>}
+      <PushButton />
       <NewTaskForm projects={projects} />
       <div className="columns">
         {COLUMNS.map((col) => (
