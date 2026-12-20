@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./Board.css";
+import { NewTaskForm } from "./NewTaskForm";
 
 export interface Task {
   id: number;
@@ -29,6 +30,14 @@ export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${String(res.status)}`);
   return (await res.json()) as T;
+}
+
+// Errors carry the API's `{ error }` message, so the user sees why an action was refused.
+export async function postJson<T>(url: string, body: object = {}): Promise<T> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `${url}: HTTP ${String(res.status)}`);
+  return data;
 }
 
 export function Board() {
@@ -69,6 +78,7 @@ export function Board() {
   return (
     <main className="board">
       {error && <p role="alert">{error}</p>}
+      <NewTaskForm projects={projects} />
       <div className="columns">
         {COLUMNS.map((col) => (
           <section key={col.title} className="column" aria-label={col.title}>

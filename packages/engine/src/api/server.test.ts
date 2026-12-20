@@ -116,6 +116,19 @@ describe('approvals', () => {
   });
 });
 
+describe('retry', () => {
+  it('moves a failed task back to backlog and refuses other states', async () => {
+    await call('POST', '/api/projects', project);
+    await call('POST', '/api/tasks', { projectId: 1, title: 'Add export' });
+    expect(await call('POST', '/api/tasks/1/retry')).toEqual({ status: 409, body: { error: 'Task 1 is backlog, expected failed' } });
+    const tasks = createTaskRepository(db);
+    await tasks.updateStatus(1, 'planning');
+    await tasks.updateStatus(1, 'failed');
+    expect(await call('POST', '/api/tasks/1/retry')).toMatchObject({ status: 200, body: { status: 'backlog' } });
+    expect((await call('POST', '/api/tasks/9/retry')).status).toBe(404);
+  });
+});
+
 describe('runs', () => {
   it('lists runs of a task, shows a run and its events in order', async () => {
     await awaitingTask();

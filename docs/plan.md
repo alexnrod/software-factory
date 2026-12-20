@@ -111,6 +111,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - Board, task detail with plan, run log, PR link and cost; approve, reject, retry; new task.
 - Board columns: `verifying` and `reviewing` show under Implementing, `rejected` under Done, each with a status tag. The board refetches tasks and projects on every `tasks` change event and on SSE (re)connect. A card links to `#/tasks/<id>`.
 - Task detail at `#/tasks/<id>`: plan and description as plain text (no Markdown renderer), runs with cost and their event log, total cost, PR link. It reloads on its task's and runs' change events and refetches a run's events on each of its `run_events` events. The review stage stores the PR URL in `tasks.pr_url` when it starts.
+- Actions: a "New task" form on the board; Approve and Reject (comment required) on a task awaiting approval; Retry on a failed task. Retry is `POST /api/tasks/:id/retry`, `failed → backlog`, the only exit from `failed`; the task then plans again from the start. Buttons are at least 44px tall. After an action the view updates from the task's change event.
 - Push notifications for "plan ready", "PR ready" and "failed".
 - Done when a task goes from creation to an open PR using only the phone.
 

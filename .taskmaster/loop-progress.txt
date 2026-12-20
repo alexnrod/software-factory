@@ -326,3 +326,13 @@
 - Gate: typecheck, lint and test exit 0 (152 tests). `npm run build --workspace=web` passes.
 - Learnings: `<details aria-label>` has role `group` in Testing Library. jsdom does not fire `hashchange` on `location.hash =`; dispatch it in tests.
 - Review: one Nice to have fixed (an older failed load could show an error over newer data). Not fixed: each run heartbeat (30 s) reloads all event logs of the open task; fine for one user.
+
+## Iteration 27, task 23 (done)
+
+- API: `POST /api/tasks/:id/retry` moves `failed → backlog` (404 for an unknown task, 409 for any other state). `tasks.updateStatus(id, status, from?)` now takes the optional expected state. server.test.ts covers it.
+- Web: `postJson` in Board.tsx (throws the API's `{ error }` message). `NewTaskForm.tsx` sits in a `<details>` on the board: project, title, description and priority. On success it clears title and description; on error it keeps the input and shows the error. `TaskActions.tsx` in the task detail: Approve and Reject (a form with a required comment) for `awaiting_approval`, Retry for `failed`. The view updates from the SSE task change; there is no optimistic update. `forms.css` sets 44px touch targets.
+- Deviations from the task text: one `TaskActions` component instead of separate ApprovalActions and RetryButton files. The PRD defines no retry, so retry is the state machine's only exit from `failed` (to backlog). Nothing enqueues planning after a retry, approve or create yet; the engine entrypoint must do that. The stale worktree and branch on retry is still open (tasks 9 and 28).
+- Tests: TaskActions.test.tsx (approve, then the buttons go away on the task change event; reject blocked without a comment; retry only on failed; API error shown), NewTaskForm.test.tsx (posted body, form cleared; error kept with the input).
+- Gate: typecheck, lint and test exit 0 (158 tests).
+- Learnings: `FormEvent` is deprecated in the React 19 types (typed lint fails); use `SyntheticEvent`. jsdom enforces `required` on submit, so a test can check that the form blocks an empty comment. Type a `vi.fn` with a generic (`vi.fn<(url: string, init: RequestInit) => Promise<Response>>`) instead of unused `_args`. Prettier is not part of the gate, and existing files are not formatted with it.
+- Review: one Nice to have, not fixed: retry maps every error to 409, the same as approve and reject (task 18).

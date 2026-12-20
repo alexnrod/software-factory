@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getJson } from "./Board";
 import "./TaskDetail.css";
+import { TaskActions } from "./TaskActions";
 
 interface Task {
   id: number;
@@ -120,6 +121,7 @@ export function TaskDetail({ taskId }: { taskId: number }) {
           <p className="meta">
             {task.status} · {task.priority} · {usd(total)}
           </p>
+          <TaskActions taskId={task.id} status={task.status} />
           {task.prUrl && (
             <p>
               <a href={task.prUrl}>Pull request</a>

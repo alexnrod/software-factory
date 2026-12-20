@@ -48,8 +48,8 @@ export function createTaskRepository(db: Db) {
         return setTaskStatus(tx, id, 'awaiting_approval');
       });
     },
-    updateStatus(id: number, status: TaskStatus): Promise<Task> {
-      return db.transaction((tx) => setTaskStatus(tx, id, status));
+    updateStatus(id: number, status: TaskStatus, from?: TaskStatus): Promise<Task> {
+      return db.transaction((tx) => setTaskStatus(tx, id, status, from));
     },
   };
 }

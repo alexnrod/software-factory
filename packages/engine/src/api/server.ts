@@ -124,6 +124,14 @@ export function createServer(db: Db, options: FastifyServerOptions = {}) {
   decide('approve', false);
   decide('reject', true);
 
+  // Retry puts a failed task back in the backlog, the only way out of failed.
+  app.post<Id>('/api/tasks/:id/retry', { schema: { params: idParams } }, async (req) => {
+    if (!(await tasks.findById(req.params.id))) throw notFound('Task', req.params.id);
+    return tasks.updateStatus(req.params.id, 'backlog', 'failed').catch((error: unknown) => {
+      throw new HttpError(409, error instanceof Error ? error.message : String(error));
+    });
+  });
+
   app.get<Id>('/api/runs/:id', { schema: { params: idParams } }, async (req) => {
     const run = await runs.findById(req.params.id);
     if (!run) throw notFound('Run', req.params.id);
