@@ -69,7 +69,7 @@ it("renders the seven columns with tasks grouped by status", async () => {
 it("shows title, priority and project name and links to the task detail", async () => {
   render(<Board />);
   const card = (await screen.findByText("Task 1")).closest("a");
-  expect(card?.getAttribute("href")).toBe("#/tasks/1");
+  expect(card?.getAttribute("href")).toBe("#/task/1");
   expect(within(card as HTMLElement).getByText("high")).toBeTruthy();
   expect(within(card as HTMLElement).getByText("pet-diary")).toBeTruthy();
 });

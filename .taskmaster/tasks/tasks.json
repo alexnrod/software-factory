@@ -559,8 +559,9 @@
         "testStrategy": "Component tests: shell renders with correct data attributes based on route, theme toggle updates localStorage and document.documentElement.dataset.theme, navigation links have correct aria-current, keyboard N opens create dialog, keyboard B navigates to board.",
         "priority": "high",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-12-20T19:03:46.433Z"
       },
       {
         "id": "37",
@@ -699,9 +700,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T18:58:57.928Z",
+      "lastModified": "2026-12-20T19:03:46.433Z",
       "taskCount": 45,
-      "completedCount": 31,
+      "completedCount": 32,
       "tags": [
         "master"
       ]

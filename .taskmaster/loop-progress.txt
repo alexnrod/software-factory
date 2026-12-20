@@ -402,3 +402,13 @@
 - Learnings: `drizzle-kit generate` prompts on a drop plus add in the same table (it asks whether this is a rename) and fails without a TTY. Split the change into two generates: add the new columns, then drop the old one.
 - Review: no findings.
 
+
+## Iteration 5, task 36 (done)
+
+- Finished the work an earlier interrupted iteration had left uncommitted. `packages/web/src/styles.css` holds the design's tokens and shell CSS. `packages/web/src/components/Shell.tsx` exports `parseRoute`, `useRoute` and `Shell`: header (brand, breadcrumb, connection indicator, theme toggle, Create), the Overview/Board/Epics rail with `aria-current`, `data-view`/`data-has-task`/`data-conn` on `.app`, and `document.title` per view. Keys: N opens Create, B toggles the board, Escape closes Create or the board drawer. N and B are ignored in inputs and with Ctrl, Cmd or Alt. The theme is saved under `millrace-theme` and set as `data-theme` on `<html>`, like the design.
+- Routes follow the design: `#/`, `#/task/<id>`, `#/board[/<id>]`, `#/epics[/<id>]`. Board card links, the push notification URL (`push.ts`) and tests moved from `#/tasks/<id>` to `#/task/<id>`. The app title is now Millrace (index.html, PWA manifest).
+- Shortcuts (marked in the code): the old Board and TaskDetail render inside the shell until tasks 37–40 replace them, and the Epics route shows a placeholder. Create is a non-modal `<dialog open>` around the old NewTaskForm until task 41. The connection indicator opens its own EventSource until task 43. The filter bar is task 42.
+- Deviations: no separate `useLocalStorage` hook or `hooks/useRoute.ts` file. `useRoute` lives in Shell.tsx, and the theme is one `useState` plus one effect.
+- Test `Shell.test.tsx`: route parsing, view attributes, aria-current and title, the theme toggle and its storage, connection states, N/Escape/Cancel for Create (ignored in an input and with Ctrl), B toggle and Escape closing the board drawer.
+- Gate: typecheck, lint and test exit 0 (186 tests). `npm run build --workspace=web` passes. docs/plan.md records the routes.
+- Review: no Must or Should fix findings. Two Nice to have findings were not fixed. Notifications already sent link to `#/tasks/<id>` and now open the overview. The old board cards pick up the design's `.card` CSS until task 38 replaces them. No findings were rejected.

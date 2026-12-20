@@ -130,8 +130,8 @@ it("shows an error for an unknown task and closes the stream on unmount", async 
   expect(FakeEventSource.last?.closed).toBe(true);
 });
 
-it("routes #/tasks/<id> to the task detail and back to the board", async () => {
-  location.hash = "#/tasks/7";
+it("routes #/task/<id> to the task detail and back to the board", async () => {
+  location.hash = "#/task/7";
   render(<App />);
   expect(await screen.findByRole("heading", { name: "Add greeting" })).toBeTruthy();
   api["/api/tasks"] = [];

@@ -76,7 +76,7 @@ it('notifies every subscription on plan ready, PR ready and failed', async () =>
     expect(sent).toHaveLength(2);
   });
   expect(sent.map((s) => s.target.endpoint).sort()).toEqual(['https://push.example/1', 'https://push.example/2']);
-  expect(sent[0]?.payload).toEqual({ title: 'Plan ready', body: 'Add export', url: `/#/tasks/${String(task.id)}` });
+  expect(sent[0]?.payload).toEqual({ title: 'Plan ready', body: 'Add export', url: `/#/task/${String(task.id)}` });
 
   await db.execute(sql`UPDATE tasks SET status = 'review', pr_url = 'https://github.com/a/p/pull/7' WHERE id = ${task.id}`);
   await db.execute(sql`UPDATE tasks SET status = 'failed' WHERE id = ${task.id}`);
@@ -86,8 +86,8 @@ it('notifies every subscription on plan ready, PR ready and failed', async () =>
   expect(sent.slice(2).map((s) => s.payload)).toEqual([
     { title: 'PR ready', body: 'Add export', url: 'https://github.com/a/p/pull/7' },
     { title: 'PR ready', body: 'Add export', url: 'https://github.com/a/p/pull/7' },
-    { title: 'Task failed', body: 'Add export', url: `/#/tasks/${String(task.id)}` },
-    { title: 'Task failed', body: 'Add export', url: `/#/tasks/${String(task.id)}` },
+    { title: 'Task failed', body: 'Add export', url: `/#/task/${String(task.id)}` },
+    { title: 'Task failed', body: 'Add export', url: `/#/task/${String(task.id)}` },
   ]);
 });
 

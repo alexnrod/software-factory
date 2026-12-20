@@ -8,8 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
-        name: "Software Factory",
-        short_name: "Factory",
+        name: "Millrace",
+        short_name: "Millrace",
         theme_color: "#1a1a2e",
         background_color: "#1a1a2e",
         display: "standalone",

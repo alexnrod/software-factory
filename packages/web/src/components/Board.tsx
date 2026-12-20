@@ -77,7 +77,7 @@ export function Board() {
   }, []);
 
   return (
-    <main className="board">
+    <div className="legacy-board">
       {error && <p role="alert">{error}</p>}
       <PushButton />
       <NewTaskForm projects={projects} />
@@ -88,7 +88,7 @@ export function Board() {
             {tasks
               .filter((t) => col.statuses.includes(t.status))
               .map((t) => (
-                <a key={t.id} className="card" href={`#/tasks/${String(t.id)}`}>
+                <a key={t.id} className="card" href={`#/task/${String(t.id)}`}>
                   <span className="title">{t.title}</span>
                   <span className={`priority ${t.priority}`}>{t.priority}</span>
                   <span className="project">{projects.get(t.projectId) ?? ""}</span>
@@ -98,6 +98,6 @@ export function Board() {
           </section>
         ))}
       </div>
-    </main>
+    </div>
   );
 }

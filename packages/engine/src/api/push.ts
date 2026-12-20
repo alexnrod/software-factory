@@ -28,7 +28,7 @@ export function pushFromEnv(env = process.env): Push | undefined {
 
 /** The notification for a new status, or undefined when the status needs no attention. */
 export function pushMessage(task: Task, status: TaskStatus) {
-  const detail = `/#/tasks/${String(task.id)}`;
+  const detail = `/#/task/${String(task.id)}`;
   if (status === 'awaiting_approval') return { title: 'Plan ready', body: task.title, url: detail };
   if (status === 'review') return { title: 'PR ready', body: task.title, url: task.prUrl ?? detail };
   if (status === 'failed') return { title: 'Task failed', body: task.title, url: detail };
