@@ -550,8 +550,9 @@
         "testStrategy": "API tests: task with no runs returns zeros, task with multiple runs returns correct sums, running tasks include elapsed time in agentTimeSec, cost/tokens are rounded appropriately.",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-12-20T19:23:58.357Z"
       },
       {
         "id": "36",
@@ -705,9 +706,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T19:22:33.891Z",
+      "lastModified": "2026-12-20T19:23:58.358Z",
       "taskCount": 45,
-      "completedCount": 37,
+      "completedCount": 38,
       "tags": [
         "master"
       ]

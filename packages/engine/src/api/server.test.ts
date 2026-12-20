@@ -224,6 +224,21 @@ describe('runs', () => {
   });
 });
 
+describe('task aggregates', () => {
+  it('sums cost, tokens, runs and agent time, counting a running run up to now', async () => {
+    await awaitingTask();
+    expect(await call('GET', '/api/tasks/1')).toMatchObject({ body: { cost: 0, tokens: 0, runs: 0, agentSeconds: 0 } });
+    const runs = createRunRepository(db);
+    const ago = (s: number) => new Date(Date.now() - s * 1000);
+    await runs.create({ taskId: 1, stage: 'planning', startedAt: ago(100), finishedAt: ago(40), cost: 0.25, tokens: 1000 });
+    await runs.create({ taskId: 1, stage: 'implementing', startedAt: ago(30), cost: null, tokens: null });
+    const { body } = await call('GET', '/api/tasks/1');
+    expect(body).toMatchObject({ cost: 0.25, tokens: 1000, runs: 2 });
+    expect((body as { agentSeconds: number }).agentSeconds).toBeGreaterThanOrEqual(90);
+    expect((body as { agentSeconds: number }).agentSeconds).toBeLessThan(95);
+  });
+});
+
 describe('review rounds', () => {
   it('lists rounds with findings per severity, resolutions and decisions', async () => {
     await awaitingTask();

@@ -462,3 +462,11 @@
 - Gate: typecheck, lint and test exit 0 (200 tests).
 - Learnings: `push.test.ts` "notifies every subscription..." failed once and then passed twice. It is flaky because it expects the two subscriptions to be notified in a fixed order. It predates this task and was not fixed here.
 - Review: one Nice to have (unused `Resolution` export), fixed. No findings rejected.
+
+## Iteration 11, task 35 (done)
+
+- `GET /api/tasks/:id` now returns the task plus `cost`, `tokens`, `runs` and `agentSeconds`, worked out in the handler from `runs.listByTask`. Null cost or tokens count as 0. A running run counts up to now. `agentSeconds` is rounded to whole seconds.
+- Deviations: the fields are flat, using the epic describe's names (`cost`, `tokens`, `runs`), with no nested `aggregates` object. The sums are done in JS, not SQL, because a task has few runs. Cost is not rounded, the same as the epic endpoint.
+- Test in server.test.ts: zeros with no runs, a finished run and a running run with null cost and tokens.
+- Gate: typecheck, lint and test exit 0 (201 tests). docs/plan.md unchanged.
+- Review: no findings. None rejected.

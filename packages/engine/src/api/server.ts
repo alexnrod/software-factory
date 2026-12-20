@@ -144,7 +144,17 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
   app.get<Id>('/api/tasks/:id', { schema: { params: idParams } }, async (req) => {
     const task = await tasks.findById(req.params.id);
     if (!task) throw notFound('Task', req.params.id);
-    return task;
+    const taskRuns = await runs.listByTask(req.params.id);
+    const now = Date.now();
+    const sum = (f: (r: (typeof taskRuns)[number]) => number) => taskRuns.reduce((total, r) => total + f(r), 0);
+    return {
+      ...task,
+      cost: sum((r) => r.cost ?? 0),
+      tokens: sum((r) => r.tokens ?? 0),
+      runs: taskRuns.length,
+      // A running run counts up to now.
+      agentSeconds: Math.round(sum((r) => (r.finishedAt?.getTime() ?? now) - r.startedAt.getTime()) / 1000),
+    };
   });
   app.get<Id>('/api/tasks/:id/runs', { schema: { params: idParams } }, (req) => runs.listByTask(req.params.id));
   app.get<Id>('/api/tasks/:id/review-rounds', { schema: { params: idParams } }, async (req) => {
