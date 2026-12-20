@@ -422,8 +422,9 @@
           "15",
           "17"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-12-20T17:47:21.345Z"
       },
       {
         "id": "27",
@@ -458,9 +459,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T17:44:48.318Z",
+      "lastModified": "2026-12-20T17:47:21.345Z",
       "taskCount": 28,
-      "completedCount": 16,
+      "completedCount": 17,
       "tags": [
         "master"
       ]

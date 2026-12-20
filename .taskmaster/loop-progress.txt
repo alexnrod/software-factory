@@ -230,3 +230,13 @@
 - Open: approve moves the task to implementing but nothing enqueues the implementing job yet. The engine entrypoint (or the API task) must enqueue it after `decide`.
 - Not committed: `compose.yaml` has an uncommitted edit by Alex (postgres 19.0-alpine, volume path `/var/lib/postgresql`). I left it out of this commit.
 - Review: no findings.
+
+## Iteration 15, task 26 (done)
+
+- Added `packages/engine/src/__tests__/integration/full-lifecycle.test.ts` (factory_test, bare remote plus clone, fakes). The test calls the stages in order, because no orchestrator exists yet: planning stage (plan fixture) → `approvals.decide` → runner implementing run → `runs.latestSessionId` → verify loop → `createPRManager.open` → PR watcher.
+- Scenarios: happy path to done (commit on the branch, PR body, runs with cost and tokens, approval row, worktree removed); a failed check, then the resumed agent commits the fix and the checks pass on attempt 2; 3 failed attempts → failed; reject → backlog with comment, and an implementing run is then refused; closed PR → rejected.
+- `CommittingDriver` (test-only subclass of the fake) appends to a file and commits in the worktree before it replays the fixture, so the branch has real commits and the checks (`test -f ...`) see the agent's work.
+- Deviations: no pg-boss here; jobs are called directly with a run row (queue.test.ts covers the queue). `reviewing → review` is done by the test after the PR opens (marked `shortcut:`), until the review stage (task 27) does it.
+- Learnings: a driver that commits the same content twice fails on "nothing to commit", so append. `expect.stringContaining` inside `toMatchObject` fails the typed lint (`no-unsafe-assignment`); compare the full string.
+- Gate: typecheck, lint and test exit 0 (98 tests).
+- Review: one Nice to have, fixed (a redundant PR lookup). No findings rejected.
