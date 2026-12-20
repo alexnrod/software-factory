@@ -97,11 +97,10 @@ it("Add task opens Create and posts the task with the epic", async () => {
   render(<EpicsView route={{ view: "epics", id: 1 }} />);
   fireEvent.click(await screen.findByRole("button", { name: "Add task" }));
   const dialog = screen.getByRole("dialog", { name: "Create" });
-  expect(within(dialog).getByText("Task in epic E-1")).toBeTruthy();
   await within(dialog).findByRole("option", { name: "pet-diary" });
-  fireEvent.change(within(dialog).getByLabelText("Project"), { target: { value: "1" } });
+  expect(within(dialog).getByLabelText<HTMLSelectElement>("Epic").value).toBe("1");
   fireEvent.change(within(dialog).getByLabelText("Title"), { target: { value: "Snooze" } });
-  fireEvent.submit(within(dialog).getByRole("form", { name: "New task" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: /Create task/ }));
   await waitFor(() => {
     expect(fetchMock).toHaveBeenCalledWith("/api/tasks", expect.objectContaining({ method: "POST" }));
   });

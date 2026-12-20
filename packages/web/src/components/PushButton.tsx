@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "./Board";
-import "./forms.css";
 
 // Subscribing again returns the browser's existing subscription; the API stores it once per endpoint.
 async function subscribe() {

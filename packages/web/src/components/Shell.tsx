@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getJson } from "./Board";
-import { NewTaskForm } from "./NewTaskForm";
+import { CreateDialog } from "./CreateDialog";
 import { PushButton } from "./PushButton";
 import { reconnect, useConn } from "../live";
 
@@ -37,31 +36,6 @@ export function useRoute(): Route {
 
 function initialTheme(): string {
   return localStorage.getItem("millrace-theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-}
-
-export function CreateDialog({ onClose, epicId }: { onClose: () => void; epicId?: number }) {
-  const [projects, setProjects] = useState(new Map<number, string>());
-  useEffect(() => {
-    getJson<{ id: number; name: string }[]>("/api/projects").then(
-      (p) => {
-        setProjects(new Map(p.map((x) => [x.id, x.name])));
-      },
-      () => undefined, // the form's submit shows the API error
-    );
-  }, []);
-  // shortcut: non-modal <dialog open> around the old task form, task 41 builds the design's Create form.
-  return (
-    <dialog open className="dlg" aria-labelledby="newH">
-      <div className="form">
-        <h2 id="newH">Create</h2>
-        {epicId !== undefined && <p className="muted">Task in epic E-{epicId}</p>}
-        <NewTaskForm projects={projects} epicId={epicId} />
-        <button className="btn btn-quiet" type="button" onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </dialog>
-  );
 }
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {

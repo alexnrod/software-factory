@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { getJson } from "./Board";
 import { subscribe } from "../live";
 import { useWide } from "./Overview";
-import { CreateDialog, type Route } from "./Shell";
+import { CreateDialog } from "./CreateDialog";
+import type { Route } from "./Shell";
 import { Icon, NEEDS, RUNNING, TaskCard, type ListTask } from "./TaskCard";
 import { tok, usd, When } from "./TaskDetail";
 

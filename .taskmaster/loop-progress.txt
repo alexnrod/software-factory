@@ -499,3 +499,13 @@
 - Gate: typecheck, lint and test exit 0 (212 tests). docs/plan.md unchanged.
 - Learnings: `x?.length && <el/>` renders "0" in React; wrap it in `Boolean()`.
 - Review: one Nice to have (wide screen with no epics said "No epic selected" next to "No epics yet"), fixed. None rejected.
+
+## Iteration 16, task 41 (done)
+
+- New `CreateDialog.tsx` (moved out of Shell) per the design: Task/Epic type cards, title with "Add a title." error, project, epic select (preset from an epic's Add task), Write/Preview tabs, priority segment, "Start planning right away", "First tasks" for an epic, Ctrl+Enter submits. Task: POST /api/tasks, then /start if checked, then `#/task/<id>`. Epic: POST /api/epics, then one task per non-empty line in order, then `#/epics/<id>`. Shell's Escape and Cancel close it.
+- Deleted `NewTaskForm.tsx`, its test and the legacy `forms.css` (its `.form` rules overrode the design styles; PushButton no longer imports it).
+- Deviations: preview is plain pre-wrapped text (no Markdown renderer, as in the task detail), marked `shortcut:`. Still a non-modal `<dialog open>` (jsdom has no showModal), marked `shortcut:`. No toast after creation (the app has no toasts). The "Task in epic E-n" line is gone; the epic select shows it.
+- Tests `CreateDialog.test.tsx`: title validation, task with start via Ctrl+Enter, epic with ordered first tasks, epic created but tasks failed, preview, double Ctrl+Enter submits once and start failure message. EpicsView Add task test adapted.
+- Gate: typecheck, lint and test exit 0 (216 tests). `npm run build --workspace=web` passes. docs/plan.md records the Create dialog.
+- Learnings: `form.requestSubmit()` ignores a disabled submit button, so guard the submit handler on `busy`. `getByText` also matches a hidden textarea's value; pass `{ selector: "div" }`.
+- Review: two Should fix (double Ctrl+Enter created duplicates; a failed start left a created task behind an unclear error), both fixed. None rejected.
