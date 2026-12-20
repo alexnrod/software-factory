@@ -10,7 +10,8 @@ interface Task {
   status: string;
   priority: string;
   plan: string | null;
-  readinessAssessment: string | null;
+  readinessStatus: "ready" | "needs_info" | null;
+  readinessReasons: string[];
   prUrl: string | null;
 }
 
@@ -132,7 +133,14 @@ export function TaskDetail({ taskId }: { taskId: number }) {
           {task.plan && (
             <section aria-label="Plan">
               <h2>Plan</h2>
-              {task.readinessAssessment && <p className="meta">Readiness: {task.readinessAssessment}</p>}
+              {task.readinessStatus && <p className="meta">Readiness: {task.readinessStatus}</p>}
+              {task.readinessReasons.length > 0 && (
+                <ul>
+                  {task.readinessReasons.map((reason, i) => (
+                    <li key={i}>{reason}</li>
+                  ))}
+                </ul>
+              )}
               <pre className="text">{task.plan}</pre>
             </section>
           )}

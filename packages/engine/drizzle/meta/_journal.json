@@ -57,6 +57,20 @@
       "when": 1797792774189,
       "tag": "0007_epics",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797793044001,
+      "tag": "0008_readiness_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797793044316,
+      "tag": "0009_drop_readiness_assessment",
+      "breakpoints": true
     }
   ]
 }

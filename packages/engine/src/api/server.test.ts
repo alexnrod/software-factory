@@ -33,7 +33,7 @@ async function awaitingTask() {
   await call('POST', '/api/tasks', { projectId: 1, title: 'Add export' });
   const tasks = createTaskRepository(db);
   await tasks.updateStatus(1, 'planning');
-  await tasks.storePlan(1, { plan: 'Do it', readinessAssessment: 'ready' });
+  await tasks.storePlan(1, { plan: 'Do it', readinessStatus: 'needs_info', readinessReasons: ['Which format?'] });
 }
 
 describe('projects', () => {
@@ -81,6 +81,14 @@ describe('tasks', () => {
 });
 
 describe('approvals', () => {
+  it('shows the plan with its readiness status and reasons', async () => {
+    await awaitingTask();
+    expect(await call('GET', '/api/tasks/1')).toMatchObject({
+      status: 200,
+      body: { plan: 'Do it', readinessStatus: 'needs_info', readinessReasons: ['Which format?'] },
+    });
+  });
+
   it('approves a task awaiting approval', async () => {
     await awaitingTask();
     expect(await call('POST', '/api/tasks/1/approve', {})).toMatchObject({

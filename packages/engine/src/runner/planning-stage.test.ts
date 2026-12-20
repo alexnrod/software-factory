@@ -80,7 +80,8 @@ describe('planning stage', () => {
     expect(await tasks.findById(task.id)).toMatchObject({
       status: 'awaiting_approval',
       plan: '1. Add hello.txt\n2. Commit it',
-      readinessAssessment: 'ready: Small change.',
+      readinessStatus: 'ready',
+      readinessReasons: ['Small change.'],
     });
   });
 
@@ -104,11 +105,15 @@ describe('planning stage', () => {
 
   it('rejects malformed plan output', () => {
     expect(() => parsePlan('no json here')).toThrow('no JSON object');
-    expect(() => parsePlan('{"plan": "", "readiness": "ready"}')).toThrow('no plan');
-    expect(() => parsePlan('{"plan": "x", "readiness": "maybe"}')).toThrow('invalid readiness: maybe');
-    expect(parsePlan('I will change `f({})`.\n```json\n{\n  "plan": "x", "readiness": "ready"}\n```')).toEqual({
-      plan: 'x', readinessAssessment: 'ready',
+    expect(() => parsePlan('{"plan": "", "status": "ready", "reasons": []}')).toThrow('no plan');
+    expect(() => parsePlan('{"plan": "x", "status": "blocked", "reasons": []}')).toThrow('invalid status: blocked');
+    expect(() => parsePlan('{"plan": "x", "status": "ready"}')).toThrow('reasons must be a list of strings');
+    expect(() => parsePlan('{"plan": "x", "status": "ready", "reasons": [1]}')).toThrow('reasons must be a list of strings');
+    expect(parsePlan('I will change `f({})`.\n```json\n{\n  "plan": "x", "status": "ready", "reasons": []}\n```')).toEqual({
+      plan: 'x', readinessStatus: 'ready', readinessReasons: [],
     });
-    expect(parsePlan('{"plan": "x", "readiness": "blocked"}')).toEqual({ plan: 'x', readinessAssessment: 'blocked' });
+    expect(parsePlan('{"plan": "x", "status": "needs_info", "reasons": ["Which API?", "No access"]}')).toEqual({
+      plan: 'x', readinessStatus: 'needs_info', readinessReasons: ['Which API?', 'No access'],
+    });
   });
 });

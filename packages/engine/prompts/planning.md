@@ -11,7 +11,7 @@ Provide:
 1. A step-by-step implementation plan
 2. Files that will be created or modified
 3. Potential risks or blockers
-4. A readiness assessment: ready, needs_clarification or blocked
+4. Readiness: `ready` if the task can be implemented as described, `needs_info` if a human must answer questions or remove blockers first, with the reasons
 
 End with one JSON object and nothing after it:
-{"plan": "<steps, files, risks as Markdown>", "readiness": "ready" | "needs_clarification" | "blocked", "notes": "<why>"}
+{"plan": "<steps, files, risks as Markdown>", "status": "ready" | "needs_info", "reasons": ["<one reason per item>"]}

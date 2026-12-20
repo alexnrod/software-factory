@@ -36,7 +36,8 @@ beforeEach(() => {
       status: "review",
       priority: "high",
       plan: "1. Write hello.txt",
-      readinessAssessment: "ready: small",
+      readinessStatus: "needs_info",
+      readinessReasons: ["Which greeting?"],
       prUrl: "https://github.com/o/demo/pull/3",
     },
     "/api/tasks/7/runs": [
@@ -67,7 +68,8 @@ it("shows description, plan, approvals, PR link and cost per run and in total", 
   expect(await screen.findByRole("heading", { name: "Add greeting" })).toBeTruthy();
   expect(screen.getByText("Say hello.")).toBeTruthy();
   expect(within(screen.getByRole("region", { name: "Plan" })).getByText("1. Write hello.txt")).toBeTruthy();
-  expect(screen.getByText("Readiness: ready: small")).toBeTruthy();
+  expect(screen.getByText("Readiness: needs_info")).toBeTruthy();
+  expect(screen.getByText("Which greeting?")).toBeTruthy();
   expect(within(screen.getByRole("region", { name: "Approvals" })).getByText(/approve .*: go/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Pull request" }).getAttribute("href")).toBe("https://github.com/o/demo/pull/3");
   expect(screen.getByText("review · high · $0.50")).toBeTruthy();

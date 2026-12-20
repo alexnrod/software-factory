@@ -393,3 +393,12 @@
 - Learnings: a second pg-boss instance in the API process works next to the worker. The API now fails to start when Postgres is down, because `boss.start()` runs at boot.
 - Review: one Nice to have, fixed. The shortcut comment said the watchdog would catch a failed enqueue, but when `runs.create` fails there is no run row for a watchdog to see. The comment now names the real limit. No findings rejected.
 
+## Iteration 3, task 33 (done)
+
+- Schema: enum `readiness_status` (ready, needs_info), `tasks.readiness_status` (nullable) and `tasks.readiness_reasons` (jsonb string list, not null, default []). Migration `0008_readiness_status.sql` adds the columns and converts every non-null `readiness_assessment` to needs_info with the old text as the single reason (hand-added UPDATE). Migration `0009_drop_readiness_assessment.sql` drops the old column. Both applied to `factory`; tests migrate `factory_test`.
+- `parsePlan` reads `{plan, status, reasons}` and rejects an unknown status or reasons that are not a string list. `storePlan` takes `readinessStatus` and `readinessReasons`. planning.md and the plan fixture use the new format. TaskDetail shows the status and a list of reasons; the designed readiness box comes with the Phase 4b UI tasks.
+- Tests: repositories.test.ts covers storePlan and the migration (rebuilds the pre-0008 columns in a transaction, runs the 0008 and 0009 SQL, checks the rows, rolls back). server.test.ts checks that GET /api/tasks/:id returns readinessStatus and readinessReasons. Parser cases are in planning-stage.test.ts.
+- Gate: typecheck, lint and test exit 0 (180 tests).
+- Learnings: `drizzle-kit generate` prompts on a drop plus add in the same table (it asks whether this is a rename) and fails without a TTY. Split the change into two generates: add the new columns, then drop the old one.
+- Review: no findings.
+

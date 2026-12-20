@@ -98,7 +98,7 @@ async function plan(task: Task) {
   const runner = createTaskRunner(db, { agent: new FakeAgentDriver(fixture('plan')), worktrees, ...limits });
   await createPlanningStage(db, runner).plan({ taskId: task.id, stage: 'planning', runId: run.id });
   expect(await tasks.findById(task.id)).toMatchObject({
-    status: 'awaiting_approval', plan: '1. Add hello.txt\n2. Commit it', readinessAssessment: 'ready: Small change.',
+    status: 'awaiting_approval', plan: '1. Add hello.txt\n2. Commit it', readinessStatus: 'ready', readinessReasons: ['Small change.'],
   });
 }
 

@@ -45,7 +45,7 @@ export function createTaskRepository(db: Db) {
       await db.update(tasks).set({ prUrl }).where(eq(tasks.id, id));
     },
     // Plan and awaiting_approval land together, so an approver never sees a task without its plan.
-    storePlan(id: number, plan: Pick<Task, 'plan' | 'readinessAssessment'>): Promise<Task> {
+    storePlan(id: number, plan: Pick<Task, 'plan' | 'readinessStatus' | 'readinessReasons'>): Promise<Task> {
       return db.transaction(async (tx) => {
         await tx.update(tasks).set(plan).where(eq(tasks.id, id));
         return setTaskStatus(tx, id, 'awaiting_approval');

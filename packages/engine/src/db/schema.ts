@@ -28,6 +28,7 @@ export const taskPriority = pgEnum('task_priority', ['high', 'medium', 'low']);
 export const runStage = pgEnum('run_stage', ['planning', 'implementing', 'verifying', 'reviewing']);
 export const runStatus = pgEnum('run_status', ['running', 'succeeded', 'failed']);
 export const approvalDecision = pgEnum('approval_decision', ['approve', 'reject']);
+export const readinessStatus = pgEnum('readiness_status', ['ready', 'needs_info']);
 export const reviewJudgment = pgEnum('review_judgment', ['real_issue', 'false_positive', 'intended']);
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -60,7 +61,8 @@ export const tasks = pgTable('tasks', {
   status: taskStatus('status').notNull().default('backlog'),
   attemptCount: integer('attempt_count').notNull().default(0),
   plan: text('plan'),
-  readinessAssessment: text('readiness_assessment'),
+  readinessStatus: readinessStatus('readiness_status'), // set by the planning stage
+  readinessReasons: jsonb('readiness_reasons').$type<string[]>().notNull().default([]),
   prUrl: text('pr_url'), // set when the review stage starts on the opened PR
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true })

@@ -27,7 +27,7 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     posts.push({ url, body: JSON.parse(init.body as string) });
     return Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status }));
   }
-  const task = { id: 7, title: "Add greeting", description: "", status, priority: "high", plan: null, readinessAssessment: null, prUrl: null };
+  const task = { id: 7, title: "Add greeting", description: "", status, priority: "high", plan: null, readinessStatus: null, readinessReasons: [], prUrl: null };
   return Promise.resolve(new Response(JSON.stringify(url === "/api/tasks/7" ? task : [])));
 });
 

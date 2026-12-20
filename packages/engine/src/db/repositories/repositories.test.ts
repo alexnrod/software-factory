@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -73,6 +74,41 @@ describe('task repository', () => {
 
   it('fails for an unknown task', async () => {
     await expect(tasks.updateStatus(99, 'planning')).rejects.toThrow('Task 99 not found');
+  });
+});
+
+describe('readiness', () => {
+  it('stores the plan with readiness status and reasons and moves the task to awaiting_approval', async () => {
+    const task = await taskIn('backlog');
+    await tasks.updateStatus(task.id, 'planning');
+    expect(await tasks.storePlan(task.id, { plan: 'Do it', readinessStatus: 'needs_info', readinessReasons: ['Which format?'] }))
+      .toMatchObject({ status: 'awaiting_approval', plan: 'Do it', readinessStatus: 'needs_info', readinessReasons: ['Which format?'] });
+    expect(task).toMatchObject({ readinessStatus: null, readinessReasons: [] });
+  });
+
+  it('migrates a free-text assessment to needs_info with the text as the single reason', async () => {
+    const migration = (name: string) =>
+      readFileSync(fileURLToPath(new URL(`../../../drizzle/${name}.sql`, import.meta.url)), 'utf8').split('--> statement-breakpoint');
+    const client = await db.$client.connect();
+    try {
+      // Rebuild the state before 0008 inside a transaction, apply 0008 and 0009, then roll everything back.
+      await client.query('BEGIN');
+      await client.query('ALTER TABLE tasks DROP COLUMN readiness_status, DROP COLUMN readiness_reasons, ADD COLUMN readiness_assessment text');
+      await client.query('DROP TYPE readiness_status');
+      await client.query(`INSERT INTO projects (name, clone_path, github_repo) VALUES ('p', '/tmp/p', 'a/p')`);
+      await client.query(`INSERT INTO tasks (project_id, title, readiness_assessment) VALUES (1, 'old', 'ready: small'), (1, 'new', NULL)`);
+      for (const statement of [...migration('0008_readiness_status'), ...migration('0009_drop_readiness_assessment')]) {
+        await client.query(statement);
+      }
+      const { rows } = await client.query('SELECT title, readiness_status, readiness_reasons FROM tasks ORDER BY id');
+      expect(rows).toEqual([
+        { title: 'old', readiness_status: 'needs_info', readiness_reasons: ['ready: small'] },
+        { title: 'new', readiness_status: null, readiness_reasons: [] },
+      ]);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
   });
 });
 

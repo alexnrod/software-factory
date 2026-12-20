@@ -98,7 +98,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 ### Phase 3: planning stage
 
 - A planning run writes a plan and a readiness assessment, stored on the task.
-- The agent ends its last message with JSON `{plan, readiness, notes}`; readiness is `ready`, `needs_clarification` or `blocked`. The plan and `awaiting_approval` are stored in one transaction. Output without a valid plan fails the run and the task. Every readiness goes to `awaiting_approval`; the human decides.
+- The agent ends its last message with JSON `{plan, status, reasons}`; status is `ready` or `needs_info`, reasons is a list of strings, stored as `readiness_status` and `readiness_reasons`. The plan and `awaiting_approval` are stored in one transaction. Output without a valid plan, status or reasons fails the run and the task. Both statuses go to `awaiting_approval`; the human decides.
 - Approve the plan, or edit the task and plan again. Only approved tasks reach implementing.
 - Done when no implementation run starts without an approval.
 
