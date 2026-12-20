@@ -46,3 +46,19 @@
 - Total iterations: 1
 - Tasks completed: 0
 - Final status: blocked
+
+# Taskmaster Loop Progress
+# Started: 2026-12-20T17:09:30.477Z
+# Preset: .taskmaster/prompts/bootstrap.md
+# Max Iterations: 30
+
+---
+
+## Iteration 1, task 2 (done)
+
+- Installed eslint@9, @eslint/js, typescript-eslint and vitest@3 at the root. `eslint.config.js` uses `defineConfig` with `strictTypeChecked` and `projectService`, and turns off type-checked rules for root `*.js` config files. Added `packages/engine/src/smoke.test.ts` so that `vitest run` has a test; delete it once real engine tests exist.
+- Skipped on purpose: `vitest.workspace.ts` (deprecated in Vitest 3.2, and a plain root `vitest run` already finds package tests), per-package vitest configs, jsdom, eslint-plugin-react-hooks and @vitest/coverage-v8. Add the web jsdom config, jsdom and the react-hooks plugin with the first React component test in Phase 4.
+- Gate: typecheck, lint and test all exit 0. Lint exits 1 on a test file that uses `any`.
+- Learnings: `tseslint.config` is deprecated, so use `defineConfig` from `eslint/config`. A type-checked lint of `eslint.config.js` fails unless you disable type-checked rules for `**/*.js`.
+- Review: no findings.
+
