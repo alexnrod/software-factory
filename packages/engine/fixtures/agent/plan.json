@@ -1,0 +1,7 @@
+[
+  { "type": "assistant", "message": "I will read the repository first." },
+  { "type": "tool_use", "tool": "Read", "input": { "file_path": "README.md" } },
+  { "type": "tool_result", "output": "# demo" },
+  { "type": "assistant", "message": "Here is the plan.\n\n```json\n{\"plan\": \"1. Add hello.txt\\n2. Commit it\", \"readiness\": \"ready\", \"notes\": \"Small change.\"}\n```" },
+  { "type": "result", "cost": 0.0123, "tokens": 1500, "sessionId": "33333333-3333-4333-8333-333333333333" }
+]

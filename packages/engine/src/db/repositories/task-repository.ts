@@ -37,6 +37,13 @@ export function createTaskRepository(db: Db) {
     async setAttemptCount(id: number, attemptCount: number): Promise<void> {
       await db.update(tasks).set({ attemptCount }).where(eq(tasks.id, id));
     },
+    // Plan and awaiting_approval land together, so an approver never sees a task without its plan.
+    storePlan(id: number, plan: Pick<Task, 'plan' | 'readinessAssessment'>): Promise<Task> {
+      return db.transaction(async (tx) => {
+        await tx.update(tasks).set(plan).where(eq(tasks.id, id));
+        return setTaskStatus(tx, id, 'awaiting_approval');
+      });
+    },
     updateStatus(id: number, status: TaskStatus): Promise<Task> {
       return db.transaction((tx) => setTaskStatus(tx, id, status));
     },

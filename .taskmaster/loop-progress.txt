@@ -196,3 +196,15 @@
 - Learnings: resume runs get no heartbeat; the job's own run does. The Phase 5 watchdog must not fail a `verifying` run that has no heartbeat while its job is alive.
 - Gate: typecheck, lint and test exit 0 (75 tests).
 - Review: one Should fix, fixed: checks had no time limit, so a hanging check would block the worker until pg-boss expired the job. No findings rejected.
+
+## Iteration 12, task 16 (done)
+
+- Added `packages/engine/src/runner/planning-stage.ts`: `planningPrompt(task)` (applies ponytail, no file changes, ends with JSON `{plan, readiness, notes}`), `parsePlan(message)` and `createPlanningStage(db, runner).plan(job)`. The runner sends `planningPrompt` for planning jobs. The queue handler should call `plan` for planning jobs and `runner.execute` for implementing jobs.
+- `plan` reads the last `assistant` event, parses from the last `{"plan"` to the last `}` (handles code fences and braces in the prose), and stores `plan` plus `readiness_assessment` (`ready: <notes>`) with the move to `awaiting_approval` in one transaction (`tasks.storePlan`). Invalid output fails the run (cost kept) and the task.
+- "No implementation without approval" comes from the runner's stage check. The test covers it: an implementing run on an `awaiting_approval` task fails, and after `approvals.decide(approve)` it succeeds.
+- Deviations: there is no `PlanningStage` class, and the stage wraps the runner because the runner holds the job's run id. `needs_clarification` and `blocked` also go to `awaiting_approval`. The prompt is inline (marked `shortcut:`); task 28 moves it to `packages/engine/prompts/`.
+- Test `planning-stage.test.ts` with the new fixture `fixtures/agent/plan.json`: plan stored, invalid output fails, the approval gate, parser edge cases.
+- Open for task 11: the real driver must emit Claude's final text as one `assistant` event (or the stage must read `result.result`).
+- Open for task 17: "edit the task and plan again" needs an `awaiting_approval → planning` edge, or a reject to backlog followed by planning again.
+- Gate: typecheck, lint and test exit 0 (79 tests).
+- Review: two Should fix findings, both fixed. The failed-run update wrote every column back; it now writes only the result fields. Braces in the prose broke the parse; it now starts at the last `{"plan"`. No findings rejected.
