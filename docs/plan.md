@@ -13,7 +13,17 @@ Updated 20-12-2026.
 | Agent | Claude Code with the Claude subscription (`claude setup-token`) |
 | First project | `alexnrod/pet-diary` |
 | Steering | Approvals and PR review; no conversation with an agent mid-run |
-| Worktrees | ai-fleet seat model (`~/development/git/ai-fleet/git-worktree-concept.md`) |
+| Worktrees | One worktree per task under a configurable base directory |
+| Coding practice | [ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0, for this repo and for every task the factory runs |
+| Bootstrap | Task Master 0.43.1 loop builds Phases 0–4 from `.taskmaster/docs/prd.md` |
+
+## Ponytail
+
+- This repo enables the `ponytail@ponytail` plugin at project scope; the bootstrap loop's sessions load it.
+- Planning and implementation prompts apply the `ponytail` skill.
+- The review stage reuses `ponytail-task-to-pr` step 4: fresh reviewer run with `ponytail-review`, one GitHub review per round, a fix run that fixes, answers and resolves, a decisions list for rejected findings. Default 3 rounds.
+- `ponytail-task-to-pr` is not invoked directly. It waits for a user's go and runs in one session; the factory runs its stages as separate runs.
+- Target projects need the ponytail plugin enabled; the readiness check enforces it. pet-diary already has it.
 
 SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It covers the same flow but needs Postgres, RabbitMQ, a Go server, a Fleet Manager and Docker runners, and its factory feature is experimental. We reuse its ideas: stages per task, a verify loop that returns failures to the agent, the work-order lifecycle and a factory YAML per project.
 
@@ -41,11 +51,12 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 ## Runner
 
 1. Claim the next job; heartbeat while it runs.
-2. Create the worktree `ai-fleet/sheriff/<repo>` on branch `factory/<task-id>-<slug>`.
+2. Create the worktree `<worktree base>/<repo>/<task-id>` on branch `factory/<task-id>-<slug>`.
 3. Run Claude Code with the task prompt, an allowed-tools list, a turn limit and a time limit; login through `CLAUDE_CODE_OAUTH_TOKEN`.
 4. Store every stream event in `run_events`; record cost and tokens per run.
 5. Run the project's checks; on failure, send the output to the same session, at most 3 attempts.
-6. Commit, push, open the PR with `gh`, move the task to `review`, remove the worktree after merge or close.
+6. Commit, push, open the PR with `gh`.
+7. Run review rounds (see Ponytail), then move the task to `review`; remove the worktree after merge or close.
 
 ## pet-diary
 
@@ -104,13 +115,11 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 
 ## Later
 
-- Second implementer seat "Shadow" for parallel tasks.
-- Review seat "Tsar" that reviews a PR before Alex does.
+- Parallel tasks: concurrency above 1.
 - Runner on jarvis or a dedicated VM.
 - More projects.
 - Visual checks of the Expo app through a web build or an emulator.
 
 ## Open questions
 
-- Repo name and GitHub visibility.
 - Whether `docs/backlog.html` in pet-diary stays after the import.

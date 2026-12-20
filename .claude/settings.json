@@ -1,0 +1,56 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.aws/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.docker/**)",
+      "Bash(git push:*)",
+      "Bash(gh:*)",
+      "Bash(kubectl:*)",
+      "Bash(helm:*)",
+      "Bash(flux:*)",
+      "Bash(aws:*)",
+      "Bash(az:*)",
+      "Bash(sops:*)",
+      "Bash(ssh:*)",
+      "Bash(claude:*)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "localhost",
+        "127.0.0.1"
+      ],
+      "allowLocalBinding": true
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/Library/pnpm",
+        "~/Library/Caches/pnpm",
+        "~/.cache"
+      ],
+      "denyRead": [
+        "~/.aws",
+        "~/.azure",
+        "~/.kube",
+        "~/.ssh",
+        "~/.config/gh",
+        "~/.docker"
+      ]
+    },
+    "excludedCommands": [
+      "docker compose *"
+    ]
+  },
+  "enabledPlugins": {
+    "ponytail@ponytail": true
+  }
+}
