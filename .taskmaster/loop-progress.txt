@@ -359,3 +359,9 @@
 - Gate: typecheck, lint and test exit 0 (172 tests).
 - Learnings: Vitest does not catch ESM default-import mistakes. Start the built `dist` once after adding a dependency.
 - Review: two Nice to have, not fixed. A missing old asset gets index.html with 200 after a rebuild; a reload fixes it. The push import has no automated test; the manual start of the built server covers it.
+
+---
+# Loop Complete: 2026-12-20T18:26:09.314Z
+- Total iterations: 29
+- Tasks completed: 29
+- Final status: all_complete
