@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { InvalidTransitionError } from '../../domain/task-state-machine.js';
 import { createDb } from '../connection.js';
 import { createApprovalRepository } from './approval-repository.js';
+import { createEpicRepository } from './epic-repository.js';
 import { createProjectRepository } from './project-repository.js';
 import { createRunRepository } from './run-repository.js';
 import { createTaskRepository } from './task-repository.js';
@@ -15,6 +16,7 @@ const projects = createProjectRepository(db);
 const tasks = createTaskRepository(db);
 const runs = createRunRepository(db);
 const approvals = createApprovalRepository(db);
+const epics = createEpicRepository(db);
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: fileURLToPath(new URL('../../../drizzle', import.meta.url)) });
@@ -23,7 +25,7 @@ afterAll(async () => {
   await db.$client.end();
 });
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE projects, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE projects, epics, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
 });
 
 const newProject = () =>
@@ -71,6 +73,39 @@ describe('task repository', () => {
 
   it('fails for an unknown task', async () => {
     await expect(tasks.updateStatus(99, 'planning')).rejects.toThrow('Task 99 not found');
+  });
+});
+
+describe('epic repository', () => {
+  it('creates, finds, lists and updates epics', async () => {
+    const epic = await epics.create({ title: 'Export' });
+    expect(epic).toMatchObject({ id: 1, title: 'Export', description: '' });
+    expect(await epics.findById(epic.id)).toEqual(epic);
+    expect(await epics.findById(99)).toBeUndefined();
+    const updated = await epics.update(epic.id, { description: '# Goal' });
+    expect(updated).toEqual({ ...epic, description: '# Goal' });
+    expect(await epics.list()).toEqual([updated]);
+    await expect(epics.update(99, { title: 'X' })).rejects.toThrow('Epic 99 not found');
+  });
+
+  it('describes an epic with its tasks across projects', async () => {
+    const epic = await epics.create({ title: 'Export' });
+    const p1 = await newProject();
+    const p2 = await projects.create({ name: 'other', clonePath: '/tmp/other', githubRepo: 'alexnrod/other' });
+    const a = await tasks.create({ projectId: p1.id, epicId: epic.id, title: 'A' });
+    const b = await tasks.create({ projectId: p2.id, epicId: epic.id, title: 'B' });
+    await tasks.create({ projectId: p1.id, title: 'No epic' });
+    expect(await tasks.listByEpic(epic.id)).toEqual([a, b]);
+    expect(await epics.describe(epic.id)).toEqual({ ...epic, tasks: [a, b] });
+    expect(await epics.describe(99)).toBeUndefined();
+  });
+
+  it('refuses a task with an unknown epic and deleting an epic that has tasks', async () => {
+    const epic = await epics.create({ title: 'Export' });
+    const project = await newProject();
+    await expect(tasks.create({ projectId: project.id, epicId: 99, title: 'A' })).rejects.toThrow();
+    await tasks.create({ projectId: project.id, epicId: epic.id, title: 'A' });
+    await expect(db.execute(sql`DELETE FROM epics WHERE id = ${epic.id}`)).rejects.toThrow();
   });
 });
 

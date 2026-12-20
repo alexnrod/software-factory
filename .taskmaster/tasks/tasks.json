@@ -468,44 +468,45 @@
         "updatedAt": "2026-12-20T17:50:35.188Z"
       },
       {
-        "id": 29,
+        "id": "29",
         "title": "Create epics table and repository",
         "description": "Add database table `epics` with columns id (serial), title (text), description (text, Markdown), created_at (timestamp). Add nullable `epic_id` foreign key to the existing `tasks` table. Create migration file and epic repository with CRUD operations.",
         "details": "1. Add to `packages/engine/src/db/schema.ts`:\n```typescript\nexport const epics = pgTable('epics', {\n  id: serial('id').primaryKey(),\n  title: text('title').notNull(),\n  description: text('description').notNull().default(''),\n  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),\n});\n```\n\n2. Add `epicId` to tasks table:\n```typescript\nepicId: integer('epic_id').references(() => epics.id),\n```\n\n3. Create migration in `packages/engine/drizzle/` with:\n- CREATE TABLE epics\n- ALTER TABLE tasks ADD COLUMN epic_id INTEGER REFERENCES epics(id)\n\n4. Create `packages/engine/src/db/repositories/epic-repository.ts` with:\n- `create(data: NewEpic): Promise<Epic>`\n- `findById(id: number): Promise<Epic | undefined>`\n- `list(): Promise<Epic[]>`\n- `update(id: number, data: Partial<Epic>): Promise<Epic>`\n- `describe(id: number): Promise<EpicWithTasks>` - returns epic with its tasks\n\n5. Add `listByEpic(epicId: number)` to task-repository.\n\n6. Run `npm run db:migrate` to test migration.",
         "testStrategy": "Unit tests in repositories.test.ts: create epic, list epics, update epic, describe epic with tasks, list tasks by epic. Test that tasks can be created with epicId and epic deletion fails if tasks reference it.",
         "priority": "high",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-12-20T18:54:00.414Z"
       },
       {
-        "id": 30,
+        "id": "30",
         "title": "Add epics API endpoints",
         "description": "Extend the REST API with endpoints for epics: list, create, describe (with tasks and aggregates), update. Task create and update endpoints accept optional `epicId`. Derived aggregates per epic: task counts per board group, total cost, tokens, runs.",
         "details": "1. Add to `packages/engine/src/api/server.ts`:\n\n```typescript\nconst epicBody = {\n  type: 'object',\n  required: ['title'],\n  additionalProperties: false,\n  properties: {\n    title: text,\n    description: { type: 'string' },\n  },\n} as const;\n\napp.get('/api/epics', () => epics.list());\n\napp.post<{ Body: { title: string; description?: string } }>(\n  '/api/epics',\n  { schema: { body: epicBody } },\n  async (req, reply) => reply.code(201).send(await epics.create(req.body))\n);\n\napp.get<Id>('/api/epics/:id', { schema: { params: idParams } }, async (req) => {\n  const epic = await epics.describe(req.params.id);\n  if (!epic) throw notFound('Epic', req.params.id);\n  return epic; // includes tasks, aggregates\n});\n\napp.patch<Id & { Body: { title?: string; description?: string } }>(\n  '/api/epics/:id',\n  { schema: { params: idParams, body: { type: 'object', properties: { title: text, description: { type: 'string' } } } } },\n  async (req) => {\n    const epic = await epics.update(req.params.id, req.body);\n    if (!epic) throw notFound('Epic', req.params.id);\n    return epic;\n  }\n);\n```\n\n2. Update taskBody to include `epicId: { type: 'integer', minimum: 1, maximum: 2147483647, nullable: true }`\n\n3. Epic describe response includes:\n- tasks: Task[]\n- taskCounts: { backlog, planning, awaiting_approval, implementing, verifying, reviewing, review, done, failed, rejected }\n- aggregates: { totalCost, totalTokens, totalRuns, totalDurationSec }\n\n4. Calculate aggregates by joining runs table and summing cost/tokens/duration.",
         "testStrategy": "API tests in server.test.ts: create epic, list epics, describe epic returns tasks and aggregates, update epic, create task with epicId, 404 on unknown epic, validation errors for invalid input.",
         "priority": "high",
         "dependencies": [
-          29
+          "29"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 31,
+        "id": "31",
         "title": "Add CLI commands for epics",
         "description": "Add `factory epic add` and `factory epic list` commands. Extend `factory task add` with `--epic` option to associate a task with an epic.",
         "details": "1. Update `packages/engine/src/cli/program.ts`:\n\n```typescript\nconst epic = program.command('epic').description('Manage epics');\n\nepic\n  .command('add')\n  .description('Create an epic')\n  .requiredOption('--title <title>', 'Epic title')\n  .option('--description <description>', 'Epic description', '')\n  .action(async (o: { title: string; description: string }) => {\n    const created = await epics.create({ title: o.title, description: o.description });\n    log(`Epic ${String(created.id)} created`);\n  });\n\nepic\n  .command('list')\n  .description('List all epics')\n  .action(async () => {\n    const rows = (await epics.list()).map((e) => [String(e.id), e.title]);\n    log(rows.length ? table([['ID', 'TITLE'], ...rows]) : 'No epics');\n  });\n```\n\n2. Add `--epic` option to `task add`:\n```typescript\n.option('--epic <id>', 'Epic ID', id)\n```\n\n3. In task add action:\n```typescript\nif (o.epic && !(await epics.findById(o.epic))) throw new Error(`Epic ${String(o.epic)} not found`);\nconst created = await tasks.create({ ..., epicId: o.epic ?? null });\n```",
         "testStrategy": "CLI unit tests in program.test.ts: `factory epic add --title` creates epic, `factory epic list` shows epics, `factory task add --epic` links task to epic, error if epic not found.",
         "priority": "medium",
         "dependencies": [
-          29
+          "29"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 32,
+        "id": "32",
         "title": "Add start endpoint to begin planning",
         "description": "Add `POST /api/tasks/:id/start` endpoint that moves a backlog task to `planning` status and enqueues the planning job. Only valid for tasks in `backlog` status.",
         "details": "1. Add to `packages/engine/src/api/server.ts`:\n\n```typescript\napp.post<Id>('/api/tasks/:id/start', { schema: { params: idParams } }, async (req) => {\n  if (!(await tasks.findById(req.params.id))) throw notFound('Task', req.params.id);\n  const task = await tasks.updateStatus(req.params.id, 'planning', 'backlog').catch((error: unknown) => {\n    throw new HttpError(409, error instanceof Error ? error.message : String(error));\n  });\n  // Enqueue planning job via pg-boss\n  await queue.send('planning', { taskId: req.params.id });\n  return task;\n});\n```\n\n2. The state machine already allows `backlog -> planning` transition.\n\n3. If a queue instance is not available in the server context, the endpoint still transitions the status (the job worker will pick it up on next poll or the planning can be triggered separately).\n\n4. Consider adding a `startedAt` timestamp to tasks if not present.",
@@ -516,7 +517,7 @@
         "subtasks": []
       },
       {
-        "id": 33,
+        "id": "33",
         "title": "Replace readiness with structured status and reasons",
         "description": "Replace the free-text `readiness_assessment` column with a structured format: status ('ready' | 'needs_info') and a list of reasons. Update the planning stage to parse and store this format. Create a migration to convert existing rows.",
         "details": "1. Update schema in `packages/engine/src/db/schema.ts`:\n\n```typescript\nexport const readinessStatus = pgEnum('readiness_status', ['ready', 'needs_info']);\n\n// In tasks table:\nreadinessStatus: readinessStatus('readiness_status'),\nreadinessReasons: jsonb('readiness_reasons').$type<string[]>().default([]),\n```\n\n2. Create migration:\n```sql\nCREATE TYPE readiness_status AS ENUM ('ready', 'needs_info');\nALTER TABLE tasks ADD COLUMN readiness_status readiness_status;\nALTER TABLE tasks ADD COLUMN readiness_reasons jsonb DEFAULT '[]';\n\n-- Migrate existing data: if readiness_assessment exists, set needs_info with text as single reason\nUPDATE tasks SET \n  readiness_status = 'needs_info',\n  readiness_reasons = jsonb_build_array(readiness_assessment)\nWHERE readiness_assessment IS NOT NULL;\n\nALTER TABLE tasks DROP COLUMN readiness_assessment;\n```\n\n3. Update `storePlan` in task-repository to accept new format:\n```typescript\nstorePlan(id: number, plan: { plan: string; readinessStatus: 'ready' | 'needs_info'; readinessReasons: string[] }): Promise<Task>\n```\n\n4. Update planning-stage.ts to parse structured output from agent. The planning prompt should ask for JSON: `{ \"status\": \"ready\" | \"needs_info\", \"reasons\": [\"...\"] }`",
@@ -527,7 +528,7 @@
         "subtasks": []
       },
       {
-        "id": 34,
+        "id": "34",
         "title": "Add review rounds endpoint",
         "description": "Add `GET /api/tasks/:id/review-rounds` endpoint that returns rounds with findings per severity, review URL, and the decisions list (resolved/declined findings).",
         "details": "1. Create in review-repository or extend run-repository:\n\n```typescript\nasync function getReviewRoundsWithDecisions(taskId: number) {\n  const rounds = await db.select().from(reviewRounds).where(eq(reviewRounds.taskId, taskId)).orderBy(reviewRounds.round);\n  const decisions = await db.select().from(reviewDecisions).where(eq(reviewDecisions.taskId, taskId));\n  \n  return rounds.map(r => ({\n    round: r.round,\n    reviewUrl: r.reviewUrl,\n    findings: r.findings.map(f => ({\n      ...f,\n      resolution: decisions.find(d => d.round === r.round && d.finding === f.comment)?.judgment ?? 'open'\n    })),\n    findingsBySeverity: {\n      must: r.findings.filter(f => f.severity === 'must').length,\n      should: r.findings.filter(f => f.severity === 'should').length,\n      nice: r.findings.filter(f => f.severity === 'nice').length\n    },\n    decisions: decisions.filter(d => d.round === r.round).map(d => ({ finding: d.finding, judgment: d.judgment, reason: d.reason }))\n  }));\n}\n```\n\n2. Add endpoint to server.ts:\n```typescript\napp.get<Id>('/api/tasks/:id/review-rounds', { schema: { params: idParams } }, async (req) => {\n  if (!(await tasks.findById(req.params.id))) throw notFound('Task', req.params.id);\n  return reviews.getReviewRoundsWithDecisions(req.params.id);\n});\n```",
@@ -538,7 +539,7 @@
         "subtasks": []
       },
       {
-        "id": 35,
+        "id": "35",
         "title": "Add aggregates to task describe endpoint",
         "description": "Extend `GET /api/tasks/:id` to return derived aggregates: total cost (sum of run costs), total tokens, number of runs, and agent time (sum of run durations in seconds).",
         "details": "1. Update task describe in server.ts or task-repository:\n\n```typescript\napp.get<Id>('/api/tasks/:id', { schema: { params: idParams } }, async (req) => {\n  const task = await tasks.findById(req.params.id);\n  if (!task) throw notFound('Task', req.params.id);\n  \n  const taskRuns = await runs.listByTask(req.params.id);\n  const aggregates = {\n    totalCost: taskRuns.reduce((sum, r) => sum + (r.cost ?? 0), 0),\n    totalTokens: taskRuns.reduce((sum, r) => sum + (r.tokens ?? 0), 0),\n    runCount: taskRuns.length,\n    agentTimeSec: taskRuns.reduce((sum, r) => {\n      if (!r.startedAt) return sum;\n      const end = r.finishedAt ?? new Date();\n      return sum + (end.getTime() - r.startedAt.getTime()) / 1000;\n    }, 0)\n  };\n  \n  return { ...task, aggregates };\n});\n```\n\n2. Consider caching aggregates or computing in SQL for performance:\n```sql\nSELECT \n  COALESCE(SUM(cost), 0) as total_cost,\n  COALESCE(SUM(tokens), 0) as total_tokens,\n  COUNT(*) as run_count,\n  COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE(finished_at, NOW()) - started_at))), 0) as agent_time_sec\nFROM runs WHERE task_id = $1\n```",
@@ -549,7 +550,7 @@
         "subtasks": []
       },
       {
-        "id": 36,
+        "id": "36",
         "title": "Create new web client shell and routing",
         "description": "Replace the existing web client with the new design's shell: header with logo/breadcrumb/connection indicator/theme toggle/Create button, left navigation rail (Overview/Board/Epics), filter bar. Implement hash-based routing (#/overview, #/board, #/epics/:id, #/task/:id) and theme switching stored in localStorage.",
         "details": "1. Copy CSS custom properties from `docs/design/ui.html` lines 14-77 into a new `packages/web/src/styles.css`. Include all surfaces, text, signals, station hues, interaction, type, spacing, radii, and control sizes.\n\n2. Create `packages/web/src/components/Shell.tsx`:\n```typescript\nexport function Shell({ children }: { children: React.ReactNode }) {\n  const [theme, setTheme] = useLocalStorage('theme', 'system');\n  const [conn, setConn] = useState<'live' | 'loading' | 'reconnecting' | 'offline'>('loading');\n  const route = useRoute(); // custom hook parsing location.hash\n  \n  return (\n    <div className=\"app\" data-view={route.view} data-conn={conn}>\n      <header className=\"top\">...</header>\n      <nav className=\"views\">...</nav>\n      <div className=\"banner\" hidden={conn === 'live'}></div>\n      <form className=\"filters\">...</form>\n      <main className=\"body\">{children}</main>\n    </div>\n  );\n}\n```\n\n3. Create `packages/web/src/hooks/useRoute.ts`:\n```typescript\ninterface Route {\n  view: 'overview' | 'board' | 'epics';\n  id: string | null;\n}\nexport function useRoute(): Route { ... }\n```\n\n4. Create `packages/web/src/hooks/useLocalStorage.ts` for theme persistence.\n\n5. Update `App.tsx` to use Shell and route-based rendering.\n\n6. Implement keyboard shortcuts: N opens Create, B opens board, Escape closes drawers/forms.",
@@ -560,144 +561,148 @@
         "subtasks": []
       },
       {
-        "id": 37,
+        "id": "37",
         "title": "Build Overview view with grouped task list",
         "description": "Implement the Overview view with the left list showing groups: 'Needs you' (awaiting_approval, review, failed), 'Running now' (planning, implementing, verifying, reviewing with elapsed time and latest tool event), Backlog by priority, Recently done. Selected task detail shown on the right.",
         "details": "1. Create `packages/web/src/components/Overview.tsx`:\n```typescript\nexport function Overview() {\n  const { tasks, epics, projects } = useData();\n  const selectedId = useSelectedTaskId();\n  \n  const groups = useMemo(() => ({\n    needs: tasks.filter(t => ['awaiting_approval', 'review', 'failed'].includes(t.status)),\n    running: tasks.filter(t => ['planning', 'implementing', 'verifying', 'reviewing'].includes(t.status)),\n    backlog: tasks.filter(t => t.status === 'backlog').sort(byPriority),\n    done: tasks.filter(t => ['done', 'rejected'].includes(t.status)).sort(byUpdated)\n  }), [tasks]);\n  \n  return (\n    <>\n      <section className=\"pane list\">\n        <TaskGroup title=\"Needs you\" tasks={groups.needs} />\n        <TaskGroup title=\"Running now\" tasks={groups.running} showElapsed />\n        <TaskGroup title=\"Backlog\" tasks={groups.backlog} />\n        <TaskGroup title=\"Recently done\" tasks={groups.done} />\n      </section>\n      <article className=\"pane detail\">\n        {selectedId ? <TaskDetail taskId={selectedId} /> : <EmptyState />}\n      </article>\n    </>\n  );\n}\n```\n\n2. Create `TaskCard` component matching design: title with T-id prefix, state chip, rail, priority bars, project name, epic tag, context line.\n\n3. For running tasks, show elapsed time clock with live updates and latest tool event from SSE.\n\n4. Cards are clickable links to `#/task/:id`.\n\n5. On wide screens (>899px), auto-select first task from needs/running/all if none selected.",
         "testStrategy": "Component tests: tasks grouped correctly by status, running tasks show elapsed time, backlog sorted by priority, cards show T-id format, clicking card navigates to task route, empty groups show appropriate message.",
         "priority": "high",
         "dependencies": [
-          36
+          "36"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 38,
+        "id": "38",
         "title": "Build Board view with column layout",
         "description": "Implement the Board view with columns: Backlog, Plan and approval (planning, awaiting_approval), In progress (implementing, verifying, reviewing), Ready to merge (review), Done (done), Stopped (failed, rejected). Selecting a card opens task detail in a drawer overlay.",
         "details": "1. Create `packages/web/src/components/BoardView.tsx`:\n```typescript\nconst COLUMNS = [\n  { title: 'Backlog', states: ['backlog'], tone: 'idle' },\n  { title: 'Plan and approval', states: ['planning', 'awaiting_approval'], tone: 'plan' },\n  { title: 'In progress', states: ['implementing', 'verifying', 'reviewing'], tone: 'build' },\n  { title: 'Ready to merge', states: ['review'], tone: 'you' },\n  { title: 'Done', states: ['done'], tone: 'done' },\n  { title: 'Stopped', states: ['failed', 'rejected'], tone: 'bad' }\n];\n\nexport function BoardView() {\n  const { tasks } = useData();\n  const selectedId = useSelectedTaskId();\n  \n  return (\n    <>\n      <section className=\"pane board\">\n        {COLUMNS.map(col => (\n          <BoardColumn key={col.title} {...col} tasks={tasks.filter(t => col.states.includes(t.status))} />\n        ))}\n      </section>\n      {selectedId && (\n        <>\n          <div className=\"scrim\" onClick={() => navigate('#/board')} />\n          <article className=\"pane detail\">\n            <TaskDetail taskId={selectedId} />\n          </article>\n        </>\n      )}\n    </>\n  );\n}\n```\n\n2. Board uses CSS grid with auto-flow columns.\n\n3. Cards in board have simpler layout (no epic tag, compact).\n\n4. Drawer slides in from right with scrim backdrop.\n\n5. Mobile: columns scroll horizontally with snap points.",
         "testStrategy": "Component tests: tasks grouped into correct columns, column headers show counts, selecting card shows drawer, clicking scrim closes drawer, mobile layout scrolls horizontally.",
         "priority": "high",
         "dependencies": [
-          36
+          "36"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 39,
+        "id": "39",
         "title": "Build Task detail view",
         "description": "Implement comprehensive task detail: header (ID, project, epic, state, priority, attempt, times), stage bar (Plan/Approve/Build/Verify/Review/Merge), description, plan with readiness box, approvals list, runs list with expandable live event log, review rounds, cost/tokens, decision bar for awaiting_approval tasks, Retry button for failed, Start button for backlog, Open PR for tasks with PR.",
         "details": "1. Create `packages/web/src/components/TaskDetail.tsx` matching the design:\n\n```typescript\nexport function TaskDetail({ taskId }: { taskId: number }) {\n  const { task, runs, reviewRounds, approvals } = useTaskDetail(taskId);\n  \n  return (\n    <>\n      <header className=\"d-head\">\n        <TaskDetailHeader task={task} />\n        <StageLine task={task} /> {/* 6 stations: Plan, Approve, Build, Verify, Review, Merge */}\n      </header>\n      \n      {task.status === 'failed' && <FailureCallout task={task} run={runs[runs.length - 1]} />}\n      {task.status === 'review' && <MergeCallout task={task} />}\n      \n      <div className=\"d-cols\">\n        <div>\n          <DescriptionSection description={task.description} />\n          <PlanSection plan={task.plan} readiness={{ status: task.readinessStatus, reasons: task.readinessReasons }} />\n          <ApprovalsSection approvals={approvals} />\n          <ReviewRoundsSection rounds={reviewRounds} />\n        </div>\n        <div>\n          <RunsSection runs={runs} taskId={taskId} />\n          <AggregatesSection aggregates={task.aggregates} />\n        </div>\n      </div>\n      \n      {task.status === 'awaiting_approval' && <DecisionBar taskId={taskId} />}\n    </>\n  );\n}\n```\n\n2. DecisionBar: comment textarea (auto-resize), Reject button (requires comment), Approve button.\n\n3. RunsSection: timeline with expandable runs, each showing live event log via SSE.\n\n4. Stage bar shows current station highlighted, completed ones filled.\n\n5. Action buttons based on state: Start (backlog), Retry (failed), Open PR (has prUrl).",
         "testStrategy": "Component tests per section: stage bar shows correct station for each state, readiness box colors match status, runs expand/collapse, live log updates via SSE, decision bar validates comment on reject, approve/reject call correct API endpoints.",
         "priority": "high",
         "dependencies": [
-          33,
-          34,
-          35,
-          36
+          "33",
+          "34",
+          "35",
+          "36"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 40,
+        "id": "40",
         "title": "Build Epics view with list and detail",
         "description": "Implement the Epics view: list showing epic cards with progress bars and task counts, epic detail showing tasks (grouped by state), description, cost/tokens aggregates, and Add task button.",
         "details": "1. Create `packages/web/src/components/EpicsView.tsx`:\n\n```typescript\nexport function EpicsView() {\n  const { epics } = useData();\n  const selectedId = useSelectedEpicId();\n  const selectedEpic = useMemo(() => \n    epics.find(e => e.id === selectedId), [epics, selectedId]);\n  \n  return (\n    <>\n      <section className=\"pane list\">\n        <TaskGroup title=\"Epics\">\n          {epics.map(e => <EpicCard key={e.id} epic={e} />)}\n        </TaskGroup>\n      </section>\n      <article className=\"pane detail\">\n        {selectedEpic ? <EpicDetail epic={selectedEpic} /> : <EmptyState />}\n      </article>\n    </>\n  );\n}\n```\n\n2. EpicCard shows:\n- E-id prefix, title\n- Progress bar (colored segments per task state)\n- \"X of Y done, Z need you, W running\"\n\n3. EpicDetail shows:\n- Header with E-id, title, Add task button\n- Progress bar large\n- Tasks section with clickable task cards\n- Description (rendered Markdown)\n- Cost/tokens/runs/tasks aggregates\n\n4. Add task button opens Create dialog with epic pre-selected.\n\n5. Routes: `#/epics` shows list, `#/epics/:id` shows detail.",
         "testStrategy": "Component tests: epic list shows all epics, progress bar segments colored correctly, task counts accurate, clicking epic navigates to detail, Add task opens dialog with epic selected, aggregates sum correctly from tasks.",
         "priority": "medium",
         "dependencies": [
-          30,
-          36
+          "30",
+          "36"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 41,
+        "id": "41",
         "title": "Build Create form for tasks and epics",
         "description": "Implement the Create dialog/form that handles both task and epic creation. Task form: title, project, epic (optional), description with preview, priority selector, 'Start planning right away' checkbox. Epic form: title, project, description, first tasks (one per line). Keyboard: Ctrl+Enter submits.",
         "details": "1. Create `packages/web/src/components/CreateDialog.tsx`:\n\n```typescript\nexport function CreateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {\n  const [type, setType] = useState<'task' | 'epic'>('task');\n  const [form, setForm] = useState({ title: '', projectId: '', epicId: '', description: '', priority: 'medium', start: false, tasks: '' });\n  const [preview, setPreview] = useState(false);\n  \n  return (\n    <dialog className=\"dlg\" open={open}>\n      <form className=\"form\" data-type={type}>\n        <h2>Create</h2>\n        <TypeSelector value={type} onChange={setType} />\n        <TitleField value={form.title} error={...} />\n        <div className=\"two\">\n          <ProjectSelect />\n          {type === 'task' && <EpicSelect />}\n        </div>\n        <DescriptionField preview={preview} onTogglePreview={...} />\n        {type === 'epic' && <FirstTasksField />}\n        {type === 'task' && <PrioritySelector />}\n        {type === 'task' && <StartCheckbox />}\n        <FormActions onSubmit={handleSubmit} onCancel={onClose} />\n      </form>\n    </dialog>\n  );\n}\n```\n\n2. Task creation:\n- POST /api/tasks with { projectId, title, description, priority, epicId }\n- If start checked, also POST /api/tasks/:id/start\n\n3. Epic creation:\n- POST /api/epics with { title, description }\n- For each line in tasks field, POST /api/tasks with epicId\n\n4. Keyboard: Ctrl+Enter submits, Escape closes.\n\n5. Write/Preview tabs for description with Markdown rendering.",
         "testStrategy": "Component tests: type toggle switches form fields, validation shows error for empty title, task submission calls correct endpoints, epic submission creates epic then tasks, start checkbox triggers start endpoint, Ctrl+Enter submits form.",
         "priority": "medium",
         "dependencies": [
-          30,
-          36
+          "30",
+          "36"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 42,
+        "id": "42",
         "title": "Implement filter bar and search",
         "description": "Build the filter bar with search input, project dropdown, epic dropdown, state dropdown (with 'Needs you' and 'Running now' meta-options), priority dropdown, and task count. Clear button appears when filters active. Filters apply across Overview and Board views.",
         "details": "1. Create `packages/web/src/components/FilterBar.tsx`:\n\n```typescript\ninterface Filters {\n  q: string;\n  project: string;\n  epic: string;\n  state: string;\n  priority: string;\n}\n\nexport function FilterBar() {\n  const [filters, setFilters] = useFilters();\n  const { tasks, projects, epics } = useData();\n  const filteredCount = useFilteredTasks(tasks, filters).length;\n  \n  return (\n    <form className=\"filters\">\n      <SearchInput value={filters.q} onChange={q => setFilters({...filters, q})} />\n      <ProjectSelect value={filters.project} options={projects} />\n      <EpicSelect value={filters.epic} options={epics} />\n      <StateSelect value={filters.state} />\n      <PrioritySelect value={filters.priority} />\n      {filtersActive(filters) && <ClearButton onClick={clearFilters} />}\n      <span className=\"count\">{filteredCount} of {tasks.length} tasks</span>\n    </form>\n  );\n}\n```\n\n2. State dropdown options:\n- Any state\n- Needs you (awaiting_approval, review, failed)\n- Running now (planning, implementing, verifying, reviewing)\n- Individual states (Backlog, Planning, etc.)\n\n3. Search matches title, description, or T-id.\n\n4. Keyboard: / focuses search input.\n\n5. Create `useFilteredTasks` hook that filters and is used by Overview and Board.\n\n6. Filter state stored in URL search params or React context.",
         "testStrategy": "Component tests: search filters by title/description/id, project filter works, state filter includes meta-options, filters combine correctly, count updates, clear button resets all filters, keyboard / focuses search.",
         "priority": "medium",
         "dependencies": [
-          36,
-          37,
-          38
+          "36",
+          "37",
+          "38"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 43,
+        "id": "43",
         "title": "Implement SSE connection with reconnection and live updates",
         "description": "Build SSE connection handling with live/loading/reconnecting/offline states. Update connection indicator in header. Live updates refresh task list, update running task elapsed times, and stream run events to open log panels.",
         "details": "1. Create `packages/web/src/hooks/useSSE.ts`:\n\n```typescript\ntype ConnState = 'live' | 'loading' | 'reconnecting' | 'offline';\n\nexport function useSSE() {\n  const [state, setState] = useState<ConnState>('loading');\n  const [attempt, setAttempt] = useState(1);\n  \n  useEffect(() => {\n    const events = new EventSource('/api/events');\n    \n    events.onopen = () => {\n      setState('live');\n      setAttempt(1);\n      refetch(); // reload data after reconnect\n    };\n    \n    events.onerror = () => {\n      if (attempt >= 5) setState('offline');\n      else {\n        setState('reconnecting');\n        setAttempt(a => a + 1);\n      }\n    };\n    \n    events.onmessage = (e) => {\n      const { table, id, payload } = JSON.parse(e.data);\n      if (table === 'tasks') refetchTask(id);\n      if (table === 'run_events') appendEvent(payload);\n    };\n    \n    return () => events.close();\n  }, []);\n  \n  return { state, attempt, reconnect };\n}\n```\n\n2. Create `packages/web/src/components/ConnectionIndicator.tsx`:\n- Live: green pulsing dot, \"Live\"\n- Reconnecting: yellow, \"Reconnecting\" with attempt count\n- Offline: red, \"Offline\"\n\n3. Banner appears when reconnecting/offline with reconnect button.\n\n4. Running task clocks update every second via useInterval.\n\n5. Run event logs auto-scroll when following (unless user scrolled up).",
         "testStrategy": "Hook tests: state transitions correctly, reconnect resets attempt, refetch called on open. Component tests: indicator shows correct state/color, banner appears/hides, reconnect button triggers reconnection.",
         "priority": "high",
         "dependencies": [
-          36
+          "36"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 44,
+        "id": "44",
         "title": "Add responsive layout for mobile",
         "description": "Implement responsive breakpoint at 900px where layout collapses to single column. Navigation becomes horizontal tabs at top. Task detail takes full screen when selected. Board columns scroll horizontally with snap. Hide keyboard shortcut hints on mobile.",
         "details": "1. Add media queries in styles.css matching design lines 383-414:\n\n```css\n@media (max-width: 899px) {\n  .app { grid-template-columns: minmax(0, 1fr); }\n  .views { flex-direction: row; border-bottom: 1px solid var(--c-border); }\n  .views a { flex: 1; flex-direction: row; justify-content: center; }\n  .body { grid-template-columns: minmax(0, 1fr); }\n  \n  /* Show one pane at a time */\n  .app[data-view=\"overview\"][data-has-task=\"true\"] .list,\n  .app[data-view=\"overview\"][data-has-task=\"true\"] .filters { display: none; }\n  \n  /* Board horizontal scroll */\n  .app[data-view=\"board\"] .board { \n    grid-auto-columns: 82vw; \n    scroll-snap-type: x mandatory; \n  }\n  .col { scroll-snap-align: center; }\n  \n  /* Hide desktop-only elements */\n  .conn-label, .btn kbd, .keys { display: none; }\n}\n```\n\n2. Add back button to task detail header on mobile.\n\n3. Update Shell to set `data-has-task` attribute based on route.\n\n4. Test touch interactions work correctly.\n\n5. Ensure Create dialog is full-width on mobile.",
         "testStrategy": "Visual/manual tests at 899px and below: navigation is horizontal, task detail is full screen, back button navigates to list, board scrolls horizontally with snap, keyboard hints hidden.",
         "priority": "medium",
         "dependencies": [
-          36,
-          37,
-          38,
-          39,
-          40
+          "36",
+          "37",
+          "38",
+          "39",
+          "40"
         ],
         "status": "pending",
         "subtasks": []
       },
       {
-        "id": 45,
+        "id": "45",
         "title": "Integration tests and build verification",
         "description": "Add integration tests covering the full web client: API integration, SSE updates, navigation flows, task actions (create, start, approve, reject, retry). Verify `npm run build` produces the client and the API serves it correctly.",
         "details": "1. Create `packages/web/src/__tests__/integration.test.tsx` using MSW or similar for API mocking:\n\n```typescript\ndescribe('Overview', () => {\n  it('groups tasks correctly', async () => { ... });\n  it('shows running tasks with elapsed time', async () => { ... });\n  it('selects first task on wide screen', async () => { ... });\n});\n\ndescribe('Board', () => {\n  it('displays columns with correct tasks', async () => { ... });\n  it('opens drawer when card clicked', async () => { ... });\n});\n\ndescribe('Task actions', () => {\n  it('creates task via form', async () => { ... });\n  it('starts backlog task', async () => { ... });\n  it('approves task with comment', async () => { ... });\n  it('rejects task requires comment', async () => { ... });\n  it('retries failed task', async () => { ... });\n});\n\ndescribe('Keyboard shortcuts', () => {\n  it('N opens create dialog', async () => { ... });\n  it('B navigates to board', async () => { ... });\n  it('Escape closes dialog', async () => { ... });\n});\n```\n\n2. Test SSE updates refresh data correctly.\n\n3. Test filters work across views.\n\n4. Verify build:\n```typescript\ndescribe('Build', () => {\n  it('npm run build produces dist/', async () => {\n    execSync('npm run build', { cwd: 'packages/web' });\n    expect(existsSync('packages/web/dist/index.html')).toBe(true);\n  });\n});\n```\n\n5. Test API serves built client at root path.",
         "testStrategy": "Integration tests use real component tree with mocked API. Test navigation, data flow, user interactions. Build test verifies output files exist. API serving test checks static file middleware.",
         "priority": "high",
         "dependencies": [
-          37,
-          38,
-          39,
-          40,
-          41,
-          42,
-          43
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43"
         ],
         "status": "pending",
         "subtasks": []
       }
     ],
     "metadata": {
-      "created": "2026-12-20T18:51:58.252Z",
-      "updated": "2026-12-20T18:51:58.252Z",
-      "description": "Tasks for master context"
+      "version": "1.0.0",
+      "lastModified": "2026-12-20T18:54:00.415Z",
+      "taskCount": 45,
+      "completedCount": 29,
+      "tags": [
+        "master"
+      ]
     }
   }
 }

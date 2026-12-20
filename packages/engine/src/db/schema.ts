@@ -42,9 +42,18 @@ export const projects = pgTable('projects', {
   maxReviewRounds: integer('max_review_rounds').notNull().default(3),
 });
 
+// An epic groups tasks, possibly across projects.
+export const epics = pgTable('epics', {
+  id: serial('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''), // Markdown
+  createdAt: createdAt(),
+});
+
 export const tasks = pgTable('tasks', {
   id: serial('id').primaryKey(),
   projectId: integer('project_id').notNull().references(() => projects.id),
+  epicId: integer('epic_id').references(() => epics.id),
   title: text('title').notNull(),
   description: text('description').notNull().default(''),
   priority: taskPriority('priority').notNull().default('medium'),

@@ -365,3 +365,20 @@
 - Total iterations: 29
 - Tasks completed: 29
 - Final status: all_complete
+
+# Taskmaster Loop Progress
+# Started: 2026-12-20T18:52:18.593Z
+# Preset: .taskmaster/prompts/bootstrap.md
+# Max Iterations: 30
+
+---
+
+## Iteration 1, task 29 (done)
+
+- Schema: table `epics` (id, title, description Markdown default '', created_at) and nullable `tasks.epic_id` → epics.id (no cascade, so an epic with tasks cannot be deleted). Generated migration `0007_epics.sql`, applied to `factory`; tests migrate `factory_test`.
+- Added `packages/engine/src/db/repositories/epic-repository.ts`: create, findById, list, update (title/description; throws `Epic <id> not found`), describe (epic plus its tasks, undefined when unknown). Added `tasks.listByEpic`. Task create already accepts `epicId` through `NewTask`.
+- Not done here: the derived counts, cost and tokens per epic. Task 30 adds them with the API.
+- Tests in repositories.test.ts: CRUD, describe across two projects, an unknown epic id on task create, and deleting an epic that has tasks. That file's TRUNCATE now includes `epics`; the other test files do not need it.
+- Gate: typecheck, lint and test exit 0 (175 tests).
+- Review: one Nice to have, left for task 30: `update(id, {})` throws Drizzle's "No values to set"; the API schema should require at least one field. No findings rejected.
+
