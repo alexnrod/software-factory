@@ -174,3 +174,14 @@
 - Gate: typecheck, lint and test exit 0 (64 tests).
 - Learnings: pg-boss 12 is a named export (`import { PgBoss } from 'pg-boss'`). `teamConcurrency` from the task text is gone; use `localConcurrency`. pg-boss creates the schema `pgboss` in the database on `start()`. Its default poll interval is 2 s, so a test that processes jobs takes about 2 s. `stop({ graceful: true })` waits 30 s by default; the runner must kill a running agent on shutdown.
 - Review: one Nice to have, left for Phase 5: if `send` fails after the run insert, the run stays `running` with a null `heartbeat_at`. The watchdog must check `coalesce(heartbeat_at, started_at)`. No findings rejected.
+
+## Iteration 10, task 12 (done)
+
+- Added `packages/engine/src/runner/task-runner.ts`: `createTaskRunner(db, { agent, worktrees, turnLimit, timeoutMs })` returns `execute(job: RunJob): Promise<Run>`, usable as the queue's `RunHandler`. It uses the run row that `enqueueRun` created (`job.runId`), not a new one.
+- Flow: load the task; if its status is not the job's stage, finish the run as failed and leave the task untouched (an unapproved task never runs implementing). Reuse the worktree if its directory exists (planning created it), else create it. Store each event with sequence 0..n, `event_type` = `event.type`, payload = the event. The result event gives cost and tokens. An error event, a thrown error (timeout, worktree, DB) or a missing result event marks the run failed with the exit reason.
+- Task status: failed run → `failed`; successful implementing → `verifying`; successful planning stays in `planning` (task 16 stores the plan, then moves it). docs/plan.md Phase 1 records this.
+- Prompt is `title\n\ndescription` until the prompt templates (task 28) exist.
+- Test `task-runner.test.ts` (factory_test plus a temp git clone): success (worktree, branch, 7 events in order, cost/tokens, verifying), failure fixture (failed, cost kept), timeout (partial stream, failed), planning then implementing in the same worktree, stage mismatch refused.
+- Not done: the acceptance "a queued task produces a commit" needs a driver that really commits; the fake only replays. Leave it to the integration test (task 26).
+- Gate: typecheck, lint and test exit 0 (69 tests).
+- Review: no findings.

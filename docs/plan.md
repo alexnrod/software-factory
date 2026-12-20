@@ -81,6 +81,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 
 - One job at a time.
 - Steps 1–4 of the runner.
+- A run starts only when the task is already in the run's stage. A failed run moves the task to `failed`; a successful implementing run moves it to `verifying`; a successful planning run leaves it in `planning` for the planning stage to store the plan. Implementing reuses the worktree that planning created.
 - Done when a hand-written pet-diary task ends as a commit on its branch and the session is stored in Postgres.
 
 ### Phase 2: verify loop and PR
