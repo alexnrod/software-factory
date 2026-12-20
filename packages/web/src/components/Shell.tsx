@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getJson } from "./Board";
 import { NewTaskForm } from "./NewTaskForm";
+import { PushButton } from "./PushButton";
 
 export interface Route {
   view: "overview" | "board" | "epics";
@@ -143,6 +144,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           <span className="conn-label">{label}</span>
           <span className="sr-only">Live connection: {label}</span>
         </span>
+        <PushButton />
         <button
           className="btn btn-quiet"
           type="button"

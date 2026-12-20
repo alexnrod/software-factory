@@ -431,3 +431,14 @@
 - Gate: typecheck, lint and test exit 0 (196 tests). `npm run build --workspace=web` passes.
 - Learnings: Testing Library collapses whitespace in the DOM text but not in the matcher string, so `findByText("a  b")` never matches. `vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })` keeps promises and `findBy*` working while the clock ticks.
 - Review: two Nice to have. Not fixed: `live` keeps entries for tasks that stopped running, so a retried task shows the old run's clock until its new fetch returns. Rejected: dropping the duplicate `epicId !== null` check, because TS needs it to narrow the href.
+
+## Iteration 8, task 38 (done)
+
+- `Board.tsx` now holds the design's board: six columns (Backlog; Plan and approval; In progress; Ready to merge; Done; Stopped with failed and rejected), `data-tone`, count in the heading, sort by state order then priority, the design's empty texts. It keeps `getJson`/`postJson`. The legacy board component, its CSS and the `.legacy` pane are deleted.
+- `Overview` renders the board for `route.view === "board"` so both views share one load and SSE stream (no refetch when switching). Board cards link to `#/board/<id>` (TaskCard takes an `href`). The selected task opens in `.detail`, which the design's CSS turns into a drawer with `.scrim`; a scrim click and a Close link go to `#/board`. The board never auto-selects on wide screens.
+- App: overview and board render `Overview`; epics keeps a placeholder inside `.body` until task 40.
+- "Enable notifications" (PushButton) moved from the legacy board into the Shell header (`btn btn-quiet`); docs/plan.md updated.
+- Shortcuts: the Close link sits above the pre-design TaskDetail until task 39. No card action buttons (same as the overview). Mobile scroll snap is the design's CSS, not tested in jsdom.
+- Tests `Board.test.tsx` (replaces the legacy board tests): column grouping, counts, sort, empty texts, no auto-select; card href and aria-current, drawer Close link, scrim click.
+- Gate: typecheck, lint and test exit 0 (194 tests; 4 legacy board tests replaced by 2). `npm run build --workspace=web` passes.
+- Review: no findings. None rejected.

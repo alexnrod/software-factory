@@ -27,7 +27,7 @@ export function PushButton() {
   if (error) return <p role="alert">Notifications: {error}</p>;
   if (permission !== "default") return null;
   return (
-    <button type="button" onClick={() => void Notification.requestPermission().then(setPermission)}>
+    <button className="btn btn-quiet" type="button" onClick={() => void Notification.requestPermission().then(setPermission)}>
       Enable notifications
     </button>
   );

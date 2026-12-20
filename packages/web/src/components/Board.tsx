@@ -1,30 +1,13 @@
-import { useEffect, useState } from "react";
-import "./Board.css";
-import { NewTaskForm } from "./NewTaskForm";
-import { PushButton } from "./PushButton";
+import type { ReactNode } from "react";
+import { byPrio, type ListTask } from "./TaskCard";
 
-export interface Task {
-  id: number;
-  projectId: number;
-  title: string;
-  priority: "high" | "medium" | "low";
-  status: string;
-}
-
-interface Project {
-  id: number;
-  name: string;
-}
-
-// The PRD's seven columns; verifying and reviewing are agent work, a rejected (closed) PR is finished.
-export const COLUMNS = [
-  { title: "Backlog", statuses: ["backlog"] },
-  { title: "Planning", statuses: ["planning"] },
-  { title: "Awaiting approval", statuses: ["awaiting_approval"] },
-  { title: "Implementing", statuses: ["implementing", "verifying", "reviewing"] },
-  { title: "Review", statuses: ["review"] },
-  { title: "Done", statuses: ["done", "rejected"] },
-  { title: "Failed", statuses: ["failed"] },
+const COLUMNS = [
+  { title: "Backlog", states: ["backlog"], tone: "idle" },
+  { title: "Plan and approval", states: ["planning", "awaiting_approval"], tone: "plan" },
+  { title: "In progress", states: ["implementing", "verifying", "reviewing"], tone: "build" },
+  { title: "Ready to merge", states: ["review"], tone: "you" },
+  { title: "Done", states: ["done"], tone: "done" },
+  { title: "Stopped", states: ["failed", "rejected"], tone: "bad" },
 ];
 
 export async function getJson<T>(url: string): Promise<T> {
@@ -41,63 +24,25 @@ export async function postJson<T>(url: string, body: object = {}): Promise<T> {
   return data;
 }
 
-export function Board() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [projects, setProjects] = useState(new Map<number, string>());
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let latest = 0;
-    let closed = false;
-    // Refetch on every task change; only the newest response is applied, so a slow older one cannot overwrite it.
-    const load = () => {
-      const seq = ++latest;
-      Promise.all([getJson<Task[]>("/api/tasks"), getJson<Project[]>("/api/projects")]).then(
-        ([t, p]) => {
-          if (closed || seq !== latest) return;
-          setTasks(t);
-          setProjects(new Map(p.map((x) => [x.id, x.name])));
-          setError(null);
-        },
-        (e: unknown) => {
-          if (!closed && seq === latest) setError(e instanceof Error ? e.message : String(e));
-        },
-      );
-    };
-    load();
-    const events = new EventSource("/api/events");
-    events.onopen = load; // after a reconnect, changes made while offline are picked up
-    events.onmessage = (e: MessageEvent<string>) => {
-      if ((JSON.parse(e.data) as { table: string }).table === "tasks") load();
-    };
-    return () => {
-      closed = true;
-      events.close();
-    };
-  }, []);
-
+/** The design's six columns; within a column tasks sort by state order, then priority. `tasks` is null while loading. */
+export function Board({ tasks, card }: { tasks: ListTask[] | null; card: (t: ListTask) => ReactNode }) {
   return (
-    <div className="legacy-board">
-      {error && <p role="alert">{error}</p>}
-      <PushButton />
-      <NewTaskForm projects={projects} />
-      <div className="columns">
-        {COLUMNS.map((col) => (
-          <section key={col.title} className="column" aria-label={col.title}>
-            <h2>{col.title}</h2>
-            {tasks
-              .filter((t) => col.statuses.includes(t.status))
-              .map((t) => (
-                <a key={t.id} className="card" href={`#/task/${String(t.id)}`}>
-                  <span className="title">{t.title}</span>
-                  <span className={`priority ${t.priority}`}>{t.priority}</span>
-                  <span className="project">{projects.get(t.projectId) ?? ""}</span>
-                  {t.status !== col.statuses[0] && <span className="status">{t.status}</span>}
-                </a>
-              ))}
+    <section className="pane board" aria-label="Board" aria-busy={tasks === null}>
+      {COLUMNS.map((c) => {
+        const items = (tasks ?? []).filter((t) => c.states.includes(t.status)).sort((a, b) => c.states.indexOf(a.status) - c.states.indexOf(b.status) || byPrio(a, b));
+        return (
+          <section key={c.title} className="col" data-tone={c.tone} aria-label={c.title}>
+            <h2>
+              {c.title} <span>{tasks === null ? "" : items.length}</span>
+            </h2>
+            {tasks === null ? null : items.length > 0 ? (
+              <ul>{items.map(card)}</ul>
+            ) : (
+              <p className="col-empty">{c.title === "Backlog" ? "Backlog is empty. Press N to create a task." : "No tasks here."}</p>
+            )}
           </section>
-        ))}
-      </div>
-    </div>
+        );
+      })}
+    </section>
   );
 }

@@ -1,101 +1,91 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Board, type Task } from "./Board";
+import { Overview } from "./Overview";
 
 class FakeEventSource {
-  static last: FakeEventSource | undefined;
   onopen: (() => void) | null = null;
   onmessage: ((e: MessageEvent<string>) => void) | null = null;
-  closed = false;
-  constructor(readonly url: string) {
-    FakeEventSource.last = this;
-  }
   close() {
-    this.closed = true;
-  }
-  emit(data: object) {
-    this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(data) }));
+    // nothing to release
   }
 }
 
-const task = (id: number, status: string, title = `Task ${String(id)}`): Task => ({
-  id,
+let seq = 0;
+const task = (status: string, extra: object = {}) => ({
+  id: ++seq,
   projectId: 1,
-  title,
-  priority: "high",
+  epicId: null,
+  title: `${status} ${String(seq)}`,
+  priority: "medium",
   status,
+  attemptCount: 0,
+  readinessStatus: null,
+  prUrl: null,
+  createdAt: "2026-12-20T09:00:00Z",
+  updatedAt: "2026-12-20T11:00:00Z",
+  ...extra,
 });
 
-let tasks: Task[];
-const fetchMock = vi.fn((url: string) => {
-  const body = url === "/api/tasks" ? tasks : [{ id: 1, name: "pet-diary" }];
-  return Promise.resolve(new Response(JSON.stringify(body)));
-});
+let api: Record<string, unknown>;
 
 beforeEach(() => {
-  tasks = [task(1, "backlog"), task(2, "verifying"), task(3, "rejected"), task(4, "failed")];
-  fetchMock.mockClear();
-  vi.stubGlobal("fetch", fetchMock);
+  seq = 0;
+  api = {
+    "/api/tasks": [
+      task("awaiting_approval", { title: "approve" }),
+      task("planning", { priority: "low", title: "plan low" }),
+      task("planning", { priority: "high", title: "plan high" }),
+      task("verifying", { title: "verify" }),
+      task("rejected", { title: "closed" }),
+      task("failed", { title: "broke" }),
+      task("done", { title: "merged" }),
+    ],
+    "/api/projects": [{ id: 1, name: "pet-diary" }],
+    "/api/epics": [],
+  };
+  vi.stubGlobal("fetch", (url: string) => Promise.resolve(url in api ? new Response(JSON.stringify(api[url])) : new Response("[]")));
   vi.stubGlobal("EventSource", FakeEventSource);
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
 });
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
 const column = (name: string) => screen.getByRole("region", { name });
+const titles = (name: string) => within(column(name)).queryAllByRole("link", { name: /^T-/ }).map((a) => a.textContent);
 
-it("renders the seven columns with tasks grouped by status", async () => {
-  render(<Board />);
-  await screen.findByText("Task 1");
-  expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
-    "Backlog",
-    "Planning",
-    "Awaiting approval",
-    "Implementing",
-    "Review",
-    "Done",
-    "Failed",
+it("groups tasks into the six columns with counts, sorted by state then priority", async () => {
+  render(<Overview route={{ view: "board", id: null }} />);
+  await screen.findByText("approve");
+  const board = screen.getByRole("region", { name: "Board" });
+  expect(within(board).getAllByRole("heading").map((h) => h.textContent)).toEqual([
+    "Backlog 0",
+    "Plan and approval 3",
+    "In progress 1",
+    "Ready to merge 0",
+    "Done 1",
+    "Stopped 2",
   ]);
-  expect(within(column("Backlog")).getByText("Task 1")).toBeTruthy();
-  expect(within(column("Implementing")).getByText("Task 2")).toBeTruthy();
-  expect(within(column("Implementing")).getByText("verifying")).toBeTruthy();
-  expect(within(column("Done")).getByText("Task 3")).toBeTruthy();
-  expect(within(column("Failed")).getByText("Task 4")).toBeTruthy();
-  expect(within(column("Planning")).queryAllByRole("link")).toHaveLength(0);
+  expect(titles("Plan and approval")).toEqual(["T-3plan high", "T-2plan low", "T-1approve"]);
+  expect(titles("Stopped")).toEqual(["T-6broke", "T-5closed"]);
+  expect(within(column("Backlog")).getByText("Backlog is empty. Press N to create a task.")).toBeTruthy();
+  expect(within(column("Ready to merge")).getByText("No tasks here.")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Tasks" })).toBeNull();
+  // the board does not auto-select on a wide screen
+  expect(screen.getByRole("article", { name: "Task detail" }).childElementCount).toBe(0);
 });
 
-it("shows title, priority and project name and links to the task detail", async () => {
-  render(<Board />);
-  const card = (await screen.findByText("Task 1")).closest("a");
-  expect(card?.getAttribute("href")).toBe("#/task/1");
-  expect(within(card as HTMLElement).getByText("high")).toBeTruthy();
-  expect(within(card as HTMLElement).getByText("pet-diary")).toBeTruthy();
-});
-
-it("refetches on a task change event and ignores other tables", async () => {
-  render(<Board />);
-  await screen.findByText("Task 1");
-  const es = FakeEventSource.last;
-  expect(es?.url).toBe("/api/events");
-  const calls = fetchMock.mock.calls.length;
-
-  act(() => es?.emit({ table: "run_events", op: "INSERT", id: 9 }));
-  expect(fetchMock.mock.calls.length).toBe(calls);
-
-  tasks = [task(1, "planning")];
-  act(() => es?.emit({ table: "tasks", op: "UPDATE", id: 1, status: "planning" }));
-  await waitFor(() => {
-    expect(within(column("Planning")).getByText("Task 1")).toBeTruthy();
-  });
-  expect(within(column("Backlog")).queryAllByRole("link")).toHaveLength(0);
-});
-
-it("shows an error when the API fails and closes the stream on unmount", async () => {
-  fetchMock.mockImplementationOnce(() => Promise.resolve(new Response("", { status: 500 })));
-  const { unmount } = render(<Board />);
-  expect((await screen.findByRole("alert")).textContent).toBe("/api/tasks: HTTP 500");
-  unmount();
-  expect(FakeEventSource.last?.closed).toBe(true);
+it("links cards to the board drawer and closes it from the scrim and the close link", async () => {
+  location.hash = "#/board/4";
+  const { container } = render(<Overview route={{ view: "board", id: 4 }} />);
+  const link = await screen.findByRole("link", { name: "T-4verify" });
+  expect(link.getAttribute("href")).toBe("#/board/4");
+  expect(link.getAttribute("aria-current")).toBe("true");
+  const drawer = screen.getByRole("article", { name: "Task detail" });
+  expect(within(drawer).getByRole("link", { name: "Close" }).getAttribute("href")).toBe("#/board");
+  fireEvent.click(container.querySelector(".scrim") as Element);
+  expect(location.hash).toBe("#/board");
 });

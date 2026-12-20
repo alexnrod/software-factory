@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getJson } from "./Board";
+import { Board, getJson } from "./Board";
 import type { Route } from "./Shell";
 import { byPrio, NEEDS, RUNNING, TaskCard, type ListTask, type Live } from "./TaskCard";
 import { TaskDetail } from "./TaskDetail";
@@ -119,8 +119,12 @@ export function Overview({ route }: { route: Route }) {
   const running = all.filter((t) => RUNNING.includes(t.status));
   const backlog = all.filter((t) => t.status === "backlog").sort(byPrio);
   const done = all.filter((t) => t.status === "done" || t.status === "rejected").sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  // On a wide screen the detail pane is never empty: show the first task that needs attention.
-  const selected = route.id ?? (wide ? (needs[0] ?? running[0] ?? all[0])?.id ?? null : null);
+  const board = route.view === "board";
+  // On a wide overview the detail pane is never empty: show the first task that needs attention. The board opens it as a drawer only on selection.
+  const selected = route.id ?? (wide && !board ? (needs[0] ?? running[0] ?? all[0])?.id ?? null : null);
+  const card = (t: ListTask) => (
+    <TaskCard key={t.id} task={t} href={`${board ? "#/board/" : "#/task/"}${String(t.id)}`} project={projects.get(t.projectId) ?? ""} epic={t.epicId === null ? undefined : epics.get(t.epicId)} live={live[t.id]} selected={t.id === selected} />
+  );
 
   const group = (title: string, items: ListTask[], empty: ReactNode) =>
     (items.length > 0 || empty) && (
@@ -129,25 +133,43 @@ export function Overview({ route }: { route: Route }) {
           {title} <span>{items.length}</span>
         </h2>
         {items.length > 0 ? (
-          <ul>
-            {items.map((t) => (
-              <TaskCard key={t.id} task={t} project={projects.get(t.projectId) ?? ""} epic={t.epicId === null ? undefined : epics.get(t.epicId)} live={live[t.id]} selected={t.id === selected} />
-            ))}
-          </ul>
+          <ul>{items.map(card)}</ul>
         ) : (
           empty
         )}
       </section>
     );
 
+  const alert = error && (
+    <p className="empty" role="alert">
+      {error}
+    </p>
+  );
+
+  if (board)
+    return (
+      <main className="body">
+        {alert}
+        <Board tasks={tasks} card={card} />
+        <div className="scrim" aria-hidden="true" onClick={() => (location.hash = "#/board")}></div>
+        <article className="pane detail" aria-label="Task detail">
+          {selected !== null && (
+            <>
+              {/* shortcut: a bare close link above the pre-design detail, task 39 moves it into the detail header */}
+              <a className="btn btn-quiet" href="#/board">
+                Close
+              </a>
+              <TaskDetail key={selected} taskId={selected} />
+            </>
+          )}
+        </article>
+      </main>
+    );
+
   return (
     <main className="body">
       <section className="pane list" aria-label="Tasks" aria-busy={tasks === null}>
-        {error && (
-          <p className="empty" role="alert">
-            {error}
-          </p>
-        )}
+        {alert}
         {tasks === null ? (
           <p className="sr-only">Loading tasks</p>
         ) : (

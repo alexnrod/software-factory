@@ -139,12 +139,12 @@ function contextLine(t: ListTask, live: Live | undefined): string {
   }
 }
 
-export function TaskCard({ task: t, project, epic, live, selected }: { task: ListTask; project: string; epic?: string; live?: Live; selected: boolean }) {
+export function TaskCard({ task: t, href, project, epic, live, selected }: { task: ListTask; href: string; project: string; epic?: string; live?: Live; selected: boolean }) {
   const running = RUNNING.includes(t.status);
   return (
     <li className={selected ? "card is-sel" : "card"}>
       <div>
-        <a className="card-title" href={`#/task/${String(t.id)}`} aria-current={selected ? "true" : undefined}>
+        <a className="card-title" href={href} aria-current={selected ? "true" : undefined}>
           <span className="tid">T-{t.id}</span>
           {t.title}
         </a>
