@@ -46,9 +46,7 @@
         "~/.docker"
       ]
     },
-    "excludedCommands": [
-      "docker compose *"
-    ]
+    "excludedCommands": []
   },
   "enabledPlugins": {
     "ponytail@ponytail": true

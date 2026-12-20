@@ -101,9 +101,9 @@
         "dependencies": [
           "1"
         ],
-        "status": "blocked",
+        "status": "pending",
         "subtasks": [],
-        "updatedAt": "2026-12-20T17:11:25.837Z"
+        "updatedAt": "2026-12-20T17:16:09.702Z"
       },
       {
         "id": "4",
@@ -445,7 +445,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T17:11:25.837Z",
+      "lastModified": "2026-12-20T17:16:09.706Z",
       "taskCount": 28,
       "completedCount": 2,
       "tags": [

@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:17.7-alpine
+    restart: unless-stopped
     ports:
       - "127.0.0.1:54329:5432"
     environment:

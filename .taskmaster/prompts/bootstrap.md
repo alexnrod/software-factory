@@ -5,7 +5,7 @@ Read `.taskmaster/docs/prd.md` and `docs/plan.md` before you start. They are the
 PROCESS:
 1. `task-master next`, then `task-master show <id>`. Set it in progress: `task-master set-status --id=<id> --status=in-progress`.
 2. Apply the `ponytail` skill at level full for the whole task: the smallest complete change, no unrequested abstractions, a test for non-trivial logic.
-3. Postgres: if a test needs it and it is not running, start it with `docker compose up -d` directly, never through an npm script. It listens on `127.0.0.1:54329`.
+3. Postgres is already running on `127.0.0.1:54329` with databases `factory` and `factory_test` (user and password `factory`). Never run docker. If Postgres is unreachable, output <loop-blocked>Postgres unreachable</loop-blocked>.
 4. Implement the task with its tests.
 5. Gate: `npm run typecheck && npm run lint && npm test` must exit 0. Before the workspace exists, run the checks the task's test strategy names.
 6. Review the uncommitted change with the `ponytail-review` skill. Fix every Must fix and Should fix finding, then run the gate again.
