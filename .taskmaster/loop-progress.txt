@@ -521,3 +521,13 @@
 - Gate: typecheck, lint and test exit 0 (219 tests). docs/plan.md records the filter bar.
 - Learnings: the repo has no prettier config. Its code matches `prettier --print-width 200`; the default width reflows whole files. `npx prettier` downloads it on every run because it is not installed.
 - Review: one Nice to have (FilterBar's own `/` listener fired with Create open and repeated Shell's guards), fixed by moving it to Shell. None rejected.
+
+## Iteration 18, task 45 (done)
+
+- New `packages/web/src/App.test.tsx`: the whole `App` against a fake API that keeps state. A POST action answers, then changes the task and sends the change over the fake stream, as the engine does. Wrong-state actions get a 409 with an error message. Test 1: N → Create → lands on `#/task/2` → Start planning → awaiting_approval → approve with a comment → B → the card sits in "In progress" on the board → the search filter hides it. Test 2: Retry a failed task (it moves to Backlog in the list), a refused Start shows the API error, reject needs a comment and moves the task to "Recently done".
+- The task's other cases (groups, running time, wide selection, columns, drawer, keys, SSE reload, filters on both views) were already covered by the component tests from tasks 36–43, so none were repeated.
+- Build: `npm run build --workspace=web` passes. A one-off check (not committed) served the real `packages/web/dist` through `registerWeb`: `/board` returned index.html and its `/assets/index-*.js` came back as JavaScript. `web.test.ts` already covers serving with a fake root.
+- Deviations: no build test in vitest. It would run `tsc` and `vite build` inside `npm test`, add about 10 s and write `dist` during the gate. No MSW: a `fetch` stub is enough and adds no dependency.
+- Gate: typecheck, lint and test exit 0 (221 tests). docs/plan.md unchanged.
+- Learnings: a mutation run (breaking the fake's retry and approve transitions) is a quick way to show that an integration test that passes first time is not vacuous.
+- Review: no findings. None rejected.
