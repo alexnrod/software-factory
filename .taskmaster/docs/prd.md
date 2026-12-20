@@ -9,7 +9,7 @@ The software factory is a backlog of tasks that Claude Code plans, implements an
 - Node 22, TypeScript in strict mode, npm workspaces with two packages: `packages/engine` and `packages/web`.
 - Engine: Fastify, Drizzle ORM with migrations, `pg-boss` for jobs, `commander` for the CLI.
 - Web: React, Vite, installable web app (manifest and service worker).
-- Postgres 17 from `compose.yaml`, image tag pinned, bound to `127.0.0.1:54329`. Databases `factory` and `factory_test`.
+- Postgres 19 from `compose.yaml`, image tag pinned, bound to `127.0.0.1:54329`. Databases `factory` and `factory_test`.
 - Vitest for tests, ESLint, `tsc --noEmit`.
 - Root scripts: `npm run typecheck`, `npm run lint`, `npm test`, `npm run db:migrate`. Alex starts Postgres with `docker compose up -d`; agents never run docker.
 - npm, not pnpm: pnpm 12 cannot take its store lock inside the agent sandbox. `.npmrc` keeps npm's cache in the repo (`.npm-cache`, git-ignored). Where a task says pnpm, use the npm equivalent.
