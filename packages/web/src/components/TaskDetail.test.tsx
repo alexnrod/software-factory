@@ -137,7 +137,7 @@ it("routes #/task/<id> to the task detail and back to the board", async () => {
   api["/api/tasks"] = [];
   api["/api/projects"] = [];
   act(() => {
-    location.hash = "#/";
+    location.hash = "#/board";
     dispatchEvent(new HashChangeEvent("hashchange"));
   });
   expect(await screen.findByRole("heading", { name: "Backlog" })).toBeTruthy();
