@@ -93,3 +93,12 @@
 - Learnings: no psql on the host. To check the DB, run `node -e` with `pg` from packages/engine once task 4 has installed it.
 - Review: no code changed, so there was nothing to review.
 
+
+## Iteration 2, task 9 (done)
+
+- Added `packages/engine/src/runner/worktree-manager.ts`. `createWorktreeManager(baseDir)` returns `branchName`, `worktreePath`, `create(project, task)` and `remove(project, task)`. Git runs through `execFile`, so a task title cannot inject shell commands. `remove` uses `--force` and then `worktree prune`, and keeps the branch.
+- Deviations from the task text: `remove` takes `(project, task)` instead of `(worktreePath, clonePath)`, because the runner holds both. When the slug is empty, the branch is `factory/<id>` instead of `factory/<id>-`. Accents are dropped, not the letters (NFKD).
+- Test `worktree-manager.test.ts` builds a bare remote and a clone in `$TMPDIR`. It covers slug edge cases, the branch at the base commit, removal (directory gone, not in `worktree list`, branch kept), two tasks side by side, and a duplicate create failing.
+- Gate: typecheck, lint and test exit 0.
+- Learnings: test commits need `-c commit.gpgsign=false -c user.name=… -c user.email=…`, because global signing is on and the sandbox hides ~/.gnupg. On macOS, `realpathSync` the tmp dir, because git reports `/private/...` paths. `task-master next` chose task 9 before task 4 (its only dependency is task 1).
+- Review: no findings. Open point for the retry task: `create` fails when the branch from an earlier failed attempt still exists. Whether a retry reuses or resets that branch is undecided.

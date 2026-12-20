@@ -176,14 +176,15 @@
         "id": "9",
         "title": "Implement worktree manager",
         "description": "Create the worktree manager that handles creation and cleanup of Git worktrees at <worktree base>/<repo>/<task-id> for task execution. One worktree per task, created on branch factory/<task-id>-<slug> and removed on cleanup.",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "1"
         ],
         "priority": "high",
         "details": "1. Create packages/engine/src/runner/worktree-manager.ts\n2. Accept configurable base directory (no hardcoded default; the caller passes the base path, typically a 'worktrees' directory under the factory's data directory)\n3. Implement createWorktree: add worktree from project.clonePath to <baseDir>/<project.name>/<task.id> on branch factory/<task-id>-<slug>\n4. Implement removeWorktree: remove worktree and prune\n5. Use simple-git or direct git commands via child_process\n6. All git operations must be testable against temporary repositories\n7. No reset operation: each task gets its own fresh worktree; worktree is removed after the task completes (merged, rejected, or failed)\n\nWorktree path structure: `<baseDir>/<repo>/<task-id>`\n- baseDir: configurable, passed to createWorktreeManager()\n- repo: project.name\n- task-id: task.id\n\nBranch naming: `factory/<task-id>-<slug>` where slug is derived from the task title (lowercase, spaces to hyphens, special chars removed, truncated to reasonable length)\n\n```typescript\n// packages/engine/src/runner/worktree-manager.ts\nimport { exec } from 'child_process';\nimport { promisify } from 'util';\nimport path from 'path';\nimport { rm } from 'fs/promises';\n\nconst execAsync = promisify(exec);\n\nexport interface Project {\n  name: string;\n  clonePath: string;\n  defaultBranch: string;\n}\n\nexport interface Task {\n  id: number;\n  title: string;\n}\n\nexport interface WorktreeManager {\n  create(project: Project, task: Task): Promise<string>; // returns worktree path\n  remove(worktreePath: string, projectClonePath: string): Promise<void>;\n  getBranchName(task: Task): string;\n  getWorktreePath(project: Project, task: Task): string;\n}\n\nfunction slugify(title: string): string {\n  return title\n    .toLowerCase()\n    .replace(/[^a-z0-9\\s-]/g, '')\n    .replace(/\\s+/g, '-')\n    .replace(/-+/g, '-')\n    .slice(0, 50)\n    .replace(/-$/, '');\n}\n\nexport function createWorktreeManager(baseDir: string): WorktreeManager {\n  return {\n    getBranchName(task: Task): string {\n      const slug = slugify(task.title);\n      return `factory/${task.id}-${slug}`;\n    },\n\n    getWorktreePath(project: Project, task: Task): string {\n      return path.join(baseDir, project.name, String(task.id));\n    },\n\n    async create(project: Project, task: Task): Promise<string> {\n      const branchName = this.getBranchName(task);\n      const worktreePath = this.getWorktreePath(project, task);\n      \n      // git worktree add -b <branch> <path> <base>\n      await execAsync(\n        `git worktree add -b ${branchName} \"${worktreePath}\" ${project.defaultBranch}`,\n        { cwd: project.clonePath }\n      );\n      \n      return worktreePath;\n    },\n\n    async remove(worktreePath: string, projectClonePath: string): Promise<void> {\n      // Remove the worktree from git's tracking\n      await execAsync(\n        `git worktree remove \"${worktreePath}\" --force`,\n        { cwd: projectClonePath }\n      );\n      // Prune any stale worktree entries\n      await execAsync('git worktree prune', { cwd: projectClonePath });\n    },\n  };\n}\n```\n\nUsage context from plan.md:\n- Runner creates worktree at step 2: `<worktree base>/<repo>/<task-id>` on branch `factory/<task-id>-<slug>`\n- Worktree is used for Claude Code sessions during planning, implementation, and review stages\n- Worktree is removed after merge (task done), close (task rejected), or failure\n- No reset needed: fresh worktree per task lifecycle",
         "testStrategy": "Tests create a temporary bare git repo as 'remote', a clone as 'project', then:\n\n1. createWorktree tests:\n   - Verify worktree directory is created at <baseDir>/<projectName>/<taskId>\n   - Verify branch factory/<task-id>-<slug> exists in the project repo\n   - Verify worktree HEAD matches the base branch commit\n   - Verify getBranchName produces correct format\n   - Verify getWorktreePath produces correct path structure\n   - Verify slugify handles edge cases: special chars, long titles, unicode\n\n2. removeWorktree tests:\n   - Verify worktree directory is removed\n   - Verify git worktree list no longer shows the removed worktree\n   - Verify branch still exists (branch cleanup is separate concern)\n\n3. Edge cases:\n   - Task title with special characters slugifies correctly\n   - Long task titles are truncated in branch name\n   - Multiple worktrees for different tasks don't interfere\n\nNo network calls. Run with: pnpm test --filter engine -- worktree-manager",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-20T17:18:37.526Z"
       },
       {
         "id": "10",
@@ -445,9 +446,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T17:17:05.776Z",
+      "lastModified": "2026-12-20T17:18:37.526Z",
       "taskCount": 28,
-      "completedCount": 3,
+      "completedCount": 4,
       "tags": [
         "master"
       ]
