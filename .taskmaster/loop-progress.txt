@@ -540,3 +540,9 @@
 - Gate: typecheck, lint and test exit 0 (221 tests). `npm run build --workspace=web` passes. docs/plan.md unchanged.
 - Learnings: `diff <(...)` fails in the sandbox (/dev/fd not permitted); write both sides to $TMPDIR first. `pg_isready` is not installed.
 - Review: no findings. None rejected.
+
+---
+# Loop Complete: 2026-12-20T19:50:23.024Z
+- Total iterations: 19
+- Tasks completed: 19
+- Final status: all_complete
