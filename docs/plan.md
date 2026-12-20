@@ -70,7 +70,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 
 ### Phase 0: skeleton
 
-- TypeScript, pnpm, Fastify, Drizzle, `pg-boss`; Postgres through Homebrew or Docker.
+- TypeScript, npm workspaces, Fastify, Drizzle, `pg-boss`; Postgres through Homebrew or Docker.
 - Tables: `projects`, `tasks`, `runs`, `run_events`, `approvals`.
 - Task states: `backlog → ready → implementing → verifying → review → done`, plus `failed` and `rejected`.
 - Done when a CLI creates a task and lists the backlog.

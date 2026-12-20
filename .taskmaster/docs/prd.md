@@ -6,16 +6,17 @@ The software factory is a backlog of tasks that Claude Code plans, implements an
 
 ## Stack
 
-- Node 22, TypeScript in strict mode, pnpm workspaces with two packages: `packages/engine` and `packages/web`.
+- Node 22, TypeScript in strict mode, npm workspaces with two packages: `packages/engine` and `packages/web`.
 - Engine: Fastify, Drizzle ORM with migrations, `pg-boss` for jobs, `commander` for the CLI.
 - Web: React, Vite, installable web app (manifest and service worker).
 - Postgres 17 from `compose.yaml`, image tag pinned, bound to `127.0.0.1:54329`. Databases `factory` and `factory_test`.
 - Vitest for tests, ESLint, `tsc --noEmit`.
-- Root scripts: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm db:up`, `pnpm db:migrate`.
+- Root scripts: `npm run typecheck`, `npm run lint`, `npm test`, `npm run db:migrate`. Postgres starts with `docker compose up -d`.
+- npm, not pnpm: pnpm 12 cannot take its store lock inside the agent sandbox. `.npmrc` keeps npm's cache in the repo (`.npm-cache`, git-ignored). Where a task says pnpm, use the npm equivalent.
 
 ## Rules for every task
 
-- A task is done only when `pnpm typecheck && pnpm lint && pnpm test` pass.
+- A task is done only when `npm run typecheck && npm run lint && npm test` pass.
 - Tests never call Claude, GitHub or the network. The agent driver and the Git host are interfaces with a real implementation and a fake; tests use the fakes.
 - Git operations are tested against temporary repositories with a local bare repository as remote.
 - No real agent run, `gh` call or `git push` happens during the build. A manual smoke script exercises the real implementations and is run only by Alex.
@@ -88,7 +89,7 @@ Task states: `backlog → planning → awaiting_approval → implementing → ve
   - Actions: new task, approve, reject with comment, retry a failed task.
   - Layout designed for a phone screen first.
 - Web push notifications for "plan ready", "PR ready" and "failed". VAPID keys come from the environment.
-- Acceptance: API tests cover every endpoint against `factory_test`; web component tests cover board, task detail and actions; `pnpm build` produces the client the API serves.
+- Acceptance: API tests cover every endpoint against `factory_test`; web component tests cover board, task detail and actions; `npm run build` produces the client the API serves.
 
 ## Out of scope
 
