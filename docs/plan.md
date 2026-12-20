@@ -9,7 +9,7 @@ Updated 20-12-2026.
 | Language | TypeScript |
 | Database | Postgres only |
 | Hosting | Engine and runner on the laptop, laptop always on |
-| Client | Installable web app on the phone |
+| Client | Web app, laptop first, usable on the phone; design in `docs/design/ui.html` |
 | Agent | Claude Code with the Claude subscription (`claude setup-token`) |
 | First project | `alexnrod/pet-diary` |
 | Steering | Approvals and PR review; no conversation with an agent mid-run |
