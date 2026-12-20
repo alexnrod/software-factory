@@ -129,6 +129,38 @@ describe('retry', () => {
   });
 });
 
+describe('start', () => {
+  it('moves a backlog task to planning, enqueues planning and refuses other states', async () => {
+    const enqueued: [number, string][] = [];
+    const withQueue = createServer(db, {}, undefined, {
+      enqueueRun: (taskId, stage) => {
+        enqueued.push([taskId, stage]);
+        return Promise.resolve({ taskId, stage, runId: 0 });
+      },
+    });
+    try {
+      await call('POST', '/api/projects', project);
+      await call('POST', '/api/tasks', { projectId: 1, title: 'Add export' });
+      const start = (id: number) => withQueue.inject({ method: 'POST', url: `/api/tasks/${String(id)}/start` });
+      const res = await start(1);
+      expect([res.statusCode, res.json()]).toMatchObject([200, { id: 1, status: 'planning' }]);
+      expect(enqueued).toEqual([[1, 'planning']]);
+      const again = await start(1);
+      expect([again.statusCode, again.json()]).toEqual([409, { error: 'Task 1 is planning, expected backlog' }]);
+      expect((await start(9)).statusCode).toBe(404);
+      expect(enqueued).toHaveLength(1);
+    } finally {
+      await withQueue.close();
+    }
+  });
+
+  it('moves the task without a queue', async () => {
+    await call('POST', '/api/projects', project);
+    await call('POST', '/api/tasks', { projectId: 1, title: 'Add export' });
+    expect(await call('POST', '/api/tasks/1/start')).toMatchObject({ status: 200, body: { status: 'planning' } });
+  });
+});
+
 describe('runs', () => {
   it('lists runs of a task, shows a run and its events in order', async () => {
     await awaitingTask();

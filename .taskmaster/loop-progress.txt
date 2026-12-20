@@ -382,3 +382,14 @@
 - Gate: typecheck, lint and test exit 0 (175 tests).
 - Review: one Nice to have, left for task 30: `update(id, {})` throws Drizzle's "No values to set"; the API schema should require at least one field. No findings rejected.
 
+## Iteration 2, task 32 (done)
+
+- Added `POST /api/tasks/:id/start` to `packages/engine/src/api/server.ts`: 404 for an unknown task, `backlog → planning` through `tasks.updateStatus(id, 'planning', 'backlog')` (409 `Task <id> is <status>, expected backlog` otherwise), then `queue.enqueueRun(id, 'planning')`. `createServer` takes an optional 4th argument `queue: Pick<JobQueue, 'enqueueRun'>`. Without it, start only moves the task, as the task text allows.
+- `api/index.ts` creates `createJobQueue(db, DATABASE_URL)` to send jobs only (no `processRuns`), and stops it before the pool ends in `onClose`.
+- Skipped: the `startedAt` column, which the task text marks "consider". Retry, approve and create still enqueue nothing.
+- Tests in server.test.ts: start with a recording `enqueueRun` (200 planning, enqueued once, 409 on a second start, 404), and start without a queue.
+- Manual: the built API on factory_test (port 3932) answered start with planning, `pgboss.job` held `run-task {taskId, stage: planning, runId}`, and SIGTERM shut it down cleanly. Cleaned up the rows and the job afterwards.
+- Gate: typecheck, lint and test exit 0 (177 tests).
+- Learnings: a second pg-boss instance in the API process works next to the worker. The API now fails to start when Postgres is down, because `boss.start()` runs at boot.
+- Review: one Nice to have, fixed. The shortcut comment said the watchdog would catch a failed enqueue, but when `runs.create` fails there is no run row for a watchdog to see. The comment now names the real limit. No findings rejected.
+

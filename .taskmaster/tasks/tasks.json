@@ -513,8 +513,9 @@
         "testStrategy": "API tests: start moves backlog task to planning, start returns 409 for non-backlog task, start returns 404 for unknown task. Integration test: start enqueues planning job (mock or test queue).",
         "priority": "high",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-12-20T18:56:34.754Z"
       },
       {
         "id": "33",
@@ -697,9 +698,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T18:54:00.415Z",
+      "lastModified": "2026-12-20T18:56:34.755Z",
       "taskCount": 45,
-      "completedCount": 29,
+      "completedCount": 30,
       "tags": [
         "master"
       ]

@@ -5,6 +5,7 @@ import { createProjectRepository } from '../db/repositories/project-repository.j
 import { createRunRepository } from '../db/repositories/run-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import { taskPriority, taskStatus, type TaskStatus } from '../db/schema.js';
+import type { JobQueue } from '../jobs/queue.js';
 import { type Push, registerPush } from './push.js';
 import { registerEvents } from './sse.js';
 
@@ -53,8 +54,8 @@ class HttpError extends Error {
   }
 }
 
-/** REST API under /api. Unknown body fields are dropped (Fastify's default `removeAdditional`). Errors reply `{ error }` with 400 (invalid input), 404 (unknown id) or 409 (conflict). */
-export function createServer(db: Db, options: FastifyServerOptions = {}, push?: Push) {
+/** REST API under /api. Unknown body fields are dropped (Fastify's default `removeAdditional`). Errors reply `{ error }` with 400 (invalid input), 404 (unknown id) or 409 (conflict). Without `queue`, start moves the task but enqueues nothing. */
+export function createServer(db: Db, options: FastifyServerOptions = {}, push?: Push, queue?: Pick<JobQueue, 'enqueueRun'>) {
   const projects = createProjectRepository(db);
   const tasks = createTaskRepository(db);
   const runs = createRunRepository(db);
@@ -131,6 +132,16 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
     return tasks.updateStatus(req.params.id, 'backlog', 'failed').catch((error: unknown) => {
       throw new HttpError(409, error instanceof Error ? error.message : String(error));
     });
+  });
+
+  app.post<Id>('/api/tasks/:id/start', { schema: { params: idParams } }, async (req) => {
+    if (!(await tasks.findById(req.params.id))) throw notFound('Task', req.params.id);
+    const task = await tasks.updateStatus(req.params.id, 'planning', 'backlog').catch((error: unknown) => {
+      throw new HttpError(409, error instanceof Error ? error.message : String(error));
+    });
+    // shortcut: a failed enqueue leaves the task in planning with no job and no run; move it back by hand. Upgrade: enqueue in the same transaction as the status change.
+    await queue?.enqueueRun(task.id, 'planning');
+    return task;
   });
 
   app.get<Id>('/api/runs/:id', { schema: { params: idParams } }, async (req) => {
