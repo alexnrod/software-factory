@@ -1,0 +1,134 @@
+import Fastify, { type FastifyServerOptions } from 'fastify';
+import type { Db } from '../db/connection.js';
+import { createApprovalRepository, type Decision } from '../db/repositories/approval-repository.js';
+import { createProjectRepository } from '../db/repositories/project-repository.js';
+import { createRunRepository } from '../db/repositories/run-repository.js';
+import { createTaskRepository } from '../db/repositories/task-repository.js';
+import { taskPriority, taskStatus, type TaskStatus } from '../db/schema.js';
+
+const idParams = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'integer', minimum: 1, maximum: 2147483647 } }, // Postgres integer
+} as const;
+
+const text = { type: 'string', minLength: 1 } as const;
+
+const projectBody = {
+  type: 'object',
+  required: ['name', 'clonePath', 'githubRepo'],
+  additionalProperties: false,
+  properties: {
+    name: text,
+    clonePath: text,
+    githubRepo: text,
+    defaultBranch: text,
+    checkCommands: { type: 'array', items: text },
+    maxReviewRounds: { type: 'integer', minimum: 1 },
+  },
+} as const;
+
+const taskBody = {
+  type: 'object',
+  required: ['projectId', 'title'],
+  additionalProperties: false,
+  properties: {
+    projectId: { type: 'integer', minimum: 1, maximum: 2147483647 },
+    title: text,
+    description: { type: 'string' },
+    priority: { type: 'string', enum: taskPriority.enumValues },
+  },
+} as const;
+
+type Id = { Params: { id: number } };
+
+class HttpError extends Error {
+  constructor(
+    readonly statusCode: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** REST API under /api. Unknown body fields are dropped (Fastify's default `removeAdditional`). Errors reply `{ error }` with 400 (invalid input), 404 (unknown id) or 409 (conflict). */
+export function createServer(db: Db, options: FastifyServerOptions = {}) {
+  const projects = createProjectRepository(db);
+  const tasks = createTaskRepository(db);
+  const runs = createRunRepository(db);
+  const approvals = createApprovalRepository(db);
+  const app = Fastify(options);
+
+  app.setErrorHandler((error: { statusCode?: number; message: string; cause?: unknown }, request, reply) => {
+    // Drizzle wraps Postgres errors; 23505 is a unique violation, e.g. a duplicate project name.
+    const pg = error.cause as { code?: string; message?: string } | undefined;
+    if (pg?.code === '23505') return reply.code(409).send({ error: pg.message });
+    if (error.statusCode && error.statusCode < 500) return reply.code(error.statusCode).send({ error: error.message });
+    request.log.error(error);
+    return reply.code(500).send({ error: 'Internal server error' });
+  });
+
+  const notFound = (what: string, id: number) => new HttpError(404, `${what} ${String(id)} not found`);
+
+  app.get('/api/projects', () => projects.list());
+  app.post<{ Body: Parameters<typeof projects.create>[0] }>('/api/projects', { schema: { body: projectBody } }, async (req, reply) =>
+    reply.code(201).send(await projects.create(req.body)),
+  );
+  app.get<Id>('/api/projects/:id', { schema: { params: idParams } }, async (req) => {
+    const project = await projects.findById(req.params.id);
+    if (!project) throw notFound('Project', req.params.id);
+    return project;
+  });
+
+  app.get<{ Querystring: { status?: TaskStatus } }>(
+    '/api/tasks',
+    { schema: { querystring: { type: 'object', properties: { status: { type: 'string', enum: taskStatus.enumValues } } } } },
+    (req) => (req.query.status ? tasks.findByStatus(req.query.status) : tasks.list()),
+  );
+  app.post<{ Body: Parameters<typeof tasks.create>[0] }>('/api/tasks', { schema: { body: taskBody } }, async (req, reply) => {
+    if (!(await projects.findById(req.body.projectId))) throw new HttpError(400, `Project ${String(req.body.projectId)} not found`);
+    return reply.code(201).send(await tasks.create(req.body));
+  });
+  app.get<Id>('/api/tasks/:id', { schema: { params: idParams } }, async (req) => {
+    const task = await tasks.findById(req.params.id);
+    if (!task) throw notFound('Task', req.params.id);
+    return task;
+  });
+  app.get<Id>('/api/tasks/:id/runs', { schema: { params: idParams } }, (req) => runs.listByTask(req.params.id));
+  app.get<Id>('/api/tasks/:id/approvals', { schema: { params: idParams } }, (req) => approvals.listByTask(req.params.id));
+
+  const decide = (decision: Decision, commentRequired: boolean) =>
+    app.post<Id & { Body: { comment?: string } | undefined }>(
+      `/api/tasks/:id/${decision}`,
+      {
+        // The comment is optional on approve, so a client may send no body at all.
+        preValidation: (req, _reply, done) => {
+          req.body ??= {};
+          done();
+        },
+        schema: {
+          params: idParams,
+          body: { type: 'object', required: commentRequired ? ['comment'] : [], properties: { comment: text } },
+        },
+      },
+      async (req, reply) => {
+        if (!(await tasks.findById(req.params.id))) throw notFound('Task', req.params.id);
+        // Any failure here means the task is not awaiting approval (or moved since the lookup).
+        const result = await approvals.decide(req.params.id, decision, req.body?.comment).catch((error: unknown) => {
+          throw new HttpError(409, error instanceof Error ? error.message : String(error));
+        });
+        return reply.code(201).send(result);
+      },
+    );
+  decide('approve', false);
+  decide('reject', true);
+
+  app.get<Id>('/api/runs/:id', { schema: { params: idParams } }, async (req) => {
+    const run = await runs.findById(req.params.id);
+    if (!run) throw notFound('Run', req.params.id);
+    return run;
+  });
+  app.get<Id>('/api/runs/:id/events', { schema: { params: idParams } }, (req) => runs.listEvents(req.params.id));
+
+  return app;
+}

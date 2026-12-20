@@ -1,0 +1,133 @@
+import { fileURLToPath } from 'node:url';
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createDb } from '../db/connection.js';
+import { createRunRepository } from '../db/repositories/run-repository.js';
+import { createTaskRepository } from '../db/repositories/task-repository.js';
+import { createServer } from './server.js';
+
+const db = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://factory:factory@127.0.0.1:54329/factory_test');
+const app = createServer(db);
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
+});
+afterAll(async () => {
+  await app.close();
+  await db.$client.end();
+});
+beforeEach(async () => {
+  await db.execute(sql`TRUNCATE projects, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
+});
+
+async function call(method: 'GET' | 'POST', url: string, payload?: object) {
+  const res = await app.inject({ method, url, ...(payload && { payload }) });
+  return { status: res.statusCode, body: res.json<unknown>() };
+}
+
+const project = { name: 'pet-diary', clonePath: '/tmp/pd', githubRepo: 'alexnrod/pet-diary', checkCommands: ['npm test'] };
+
+async function awaitingTask() {
+  await call('POST', '/api/projects', project);
+  await call('POST', '/api/tasks', { projectId: 1, title: 'Add export' });
+  const tasks = createTaskRepository(db);
+  await tasks.updateStatus(1, 'planning');
+  await tasks.storePlan(1, { plan: 'Do it', readinessAssessment: 'ready' });
+}
+
+describe('projects', () => {
+  it('creates, lists and shows projects', async () => {
+    expect(await call('POST', '/api/projects', project)).toMatchObject({
+      status: 201,
+      body: { id: 1, ...project, defaultBranch: 'main', maxReviewRounds: 3 },
+    });
+    expect(await call('GET', '/api/projects')).toMatchObject({ status: 200, body: [{ id: 1, name: 'pet-diary' }] });
+    expect(await call('GET', '/api/projects/1')).toMatchObject({ status: 200, body: { name: 'pet-diary' } });
+  });
+
+  it('rejects invalid, duplicate and unknown projects', async () => {
+    expect((await call('POST', '/api/projects', { name: 'x' })).status).toBe(400);
+    await call('POST', '/api/projects', project);
+    expect(await call('POST', '/api/projects', project)).toMatchObject({ status: 409 });
+    expect(await call('GET', '/api/projects/9')).toEqual({ status: 404, body: { error: 'Project 9 not found' } });
+    expect((await call('GET', '/api/projects/abc')).status).toBe(400);
+    expect((await call('GET', '/api/projects/9999999999')).status).toBe(400);
+  });
+});
+
+describe('tasks', () => {
+  it('creates tasks in backlog, lists, filters and shows them', async () => {
+    await call('POST', '/api/projects', project);
+    expect(await call('POST', '/api/tasks', { projectId: 1, title: 'Add export', priority: 'high', status: 'done' })).toMatchObject({
+      status: 201,
+      body: { id: 1, status: 'backlog', priority: 'high', description: '' },
+    });
+    await call('POST', '/api/tasks', { projectId: 1, title: 'Fix crash' });
+    await createTaskRepository(db).updateStatus(2, 'planning');
+    expect(await call('GET', '/api/tasks')).toMatchObject({ body: [{ title: 'Add export' }, { title: 'Fix crash' }] });
+    expect(await call('GET', '/api/tasks?status=planning')).toMatchObject({ body: [{ title: 'Fix crash' }] });
+    expect((await call('GET', '/api/tasks?status=nope')).status).toBe(400);
+    expect(await call('GET', '/api/tasks/2')).toMatchObject({ status: 200, body: { status: 'planning' } });
+  });
+
+  it('rejects invalid tasks and unknown ids', async () => {
+    await call('POST', '/api/projects', project);
+    expect(await call('POST', '/api/tasks', { projectId: 9, title: 'X' })).toEqual({ status: 400, body: { error: 'Project 9 not found' } });
+    expect((await call('POST', '/api/tasks', { projectId: 1, title: '' })).status).toBe(400);
+    expect((await call('POST', '/api/tasks', { projectId: 1, title: 'X', priority: 'urgent' })).status).toBe(400);
+    expect(await call('GET', '/api/tasks/9')).toEqual({ status: 404, body: { error: 'Task 9 not found' } });
+  });
+});
+
+describe('approvals', () => {
+  it('approves a task awaiting approval', async () => {
+    await awaitingTask();
+    expect(await call('POST', '/api/tasks/1/approve', {})).toMatchObject({
+      status: 201,
+      body: { approval: { decision: 'approve', comment: null }, task: { status: 'implementing' } },
+    });
+    expect(await call('GET', '/api/tasks/1/approvals')).toMatchObject({ body: [{ decision: 'approve' }] });
+  });
+
+  it('approves without a body', async () => {
+    await awaitingTask();
+    expect((await call('POST', '/api/tasks/1/approve')).status).toBe(201);
+  });
+
+  it('rejects with a comment and requires one', async () => {
+    await awaitingTask();
+    expect((await call('POST', '/api/tasks/1/reject', {})).status).toBe(400);
+    expect(await call('POST', '/api/tasks/1/reject', { comment: 'Too big' })).toMatchObject({
+      status: 201,
+      body: { approval: { decision: 'reject', comment: 'Too big' }, task: { status: 'backlog' } },
+    });
+  });
+
+  it('refuses a task that is not awaiting approval, or unknown', async () => {
+    await call('POST', '/api/projects', project);
+    await call('POST', '/api/tasks', { projectId: 1, title: 'Add export' });
+    expect(await call('POST', '/api/tasks/1/approve', {})).toEqual({
+      status: 409,
+      body: { error: 'Task 1 is backlog, expected awaiting_approval' },
+    });
+    expect(await call('GET', '/api/tasks/1/approvals')).toEqual({ status: 200, body: [] });
+    expect((await call('POST', '/api/tasks/9/approve', {})).status).toBe(404);
+  });
+});
+
+describe('runs', () => {
+  it('lists runs of a task, shows a run and its events in order', async () => {
+    await awaitingTask();
+    const runs = createRunRepository(db);
+    await runs.create({ taskId: 1, stage: 'planning' });
+    await runs.appendEvent({ runId: 1, sequence: 1, eventType: 'result', payload: { type: 'result' } });
+    await runs.appendEvent({ runId: 1, sequence: 0, eventType: 'assistant', payload: { type: 'assistant', text: 'hi' } });
+    expect(await call('GET', '/api/tasks/1/runs')).toMatchObject({ status: 200, body: [{ id: 1, stage: 'planning', status: 'running' }] });
+    expect(await call('GET', '/api/runs/1')).toMatchObject({ status: 200, body: { taskId: 1 } });
+    expect(await call('GET', '/api/runs/1/events')).toMatchObject({
+      body: [{ sequence: 0, payload: { text: 'hi' } }, { sequence: 1, eventType: 'result' }],
+    });
+    expect(await call('GET', '/api/runs/9')).toEqual({ status: 404, body: { error: 'Run 9 not found' } });
+  });
+});

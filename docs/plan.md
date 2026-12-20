@@ -105,6 +105,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 ### Phase 4: API and phone client
 
 - REST and Server-Sent Events.
+- REST under `/api` (`packages/engine/src/api/server.ts`), started with `npm start --workspace=engine` after a build; `HOST` and `PORT` default to `127.0.0.1:3000`. Errors reply `{ error }` with 400, 404 or 409. No CORS: the API serves the web client itself.
 - Board, task detail with plan, run log, PR link and cost; approve, reject, retry; new task.
 - Push notifications for "plan ready", "PR ready" and "failed".
 - Done when a task goes from creation to an open PR using only the phone.
