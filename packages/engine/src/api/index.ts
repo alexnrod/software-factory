@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createDb, DEFAULT_DATABASE_URL } from '../db/connection.js';
 import { createJobQueue } from '../jobs/queue.js';
@@ -6,7 +7,8 @@ import { createServer } from './server.js';
 import { registerWeb } from './web.js';
 
 try {
-  process.loadEnvFile();
+  // The repo root .env; npm --workspace runs this from packages/engine.
+  process.loadEnvFile(fileURLToPath(new URL('../../../../.env', import.meta.url)));
 } catch {
   // No .env file: settings come from the environment or the defaults.
 }
@@ -14,7 +16,10 @@ try {
 const db = createDb();
 // Only sends jobs; the engine worker processes them.
 const queue = await createJobQueue(db, process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL);
-const app = createServer(db, { logger: true }, pushFromEnv(), queue);
+const { TLS_CERT_FILE: certFile, TLS_KEY_FILE: keyFile } = process.env;
+// HTTPS when both files are set, e.g. an mkcert leaf for factory.maclocal.localtest.me.
+const https = certFile && keyFile ? { cert: readFileSync(certFile), key: readFileSync(keyFile) } : undefined;
+const app = createServer(db, { logger: true, ...(https && { https }) }, pushFromEnv(), queue);
 registerWeb(app, fileURLToPath(new URL('../../../web/dist', import.meta.url)));
 app.addHook('onClose', async () => {
   await queue.stop();

@@ -10,6 +10,7 @@ Updated 20-12-2026.
 | Database | Postgres only |
 | Hosting | Engine and runner on the laptop, laptop always on |
 | Client | Web app, laptop first, usable on the phone; design in `docs/design/ui.html` |
+| Local URL | `https://factory.maclocal.localtest.me:3000`, mkcert leaf; `TLS_CERT_FILE` and `TLS_KEY_FILE` in the repo root `.env` |
 | Agent | Claude Code with the Claude subscription (`claude setup-token`) |
 | First project | `alexnrod/pet-diary` |
 | Steering | Approvals and PR review; no conversation with an agent mid-run |
