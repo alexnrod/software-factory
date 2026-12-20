@@ -5,7 +5,9 @@ import { createRunRepository, type Run, type RunResult } from '../db/repositorie
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import type { RunJob } from '../jobs/queue.js';
 import type { AgentDriver, RunEvent } from './agent-driver.js';
+import { renderPrompt } from '../prompts.js';
 import { planningPrompt } from './planning-stage.js';
+import { assertPonytail } from './ponytail-check.js';
 import type { createWorktreeManager } from './worktree-manager.js';
 
 export interface TaskRunnerOptions {
@@ -44,10 +46,12 @@ export function createTaskRunner(db: Db, { agent, worktrees, turnLimit, timeoutM
           ? worktrees.worktreePath(project, task)
           : await worktrees.create(project, task);
 
+        assertPonytail(worktreePath);
+
         const prompt =
           stage === 'planning'
             ? planningPrompt(task)
-            : task.description ? `${task.title}\n\n${task.description}` : task.title;
+            : renderPrompt('implementation', { title: task.title, description: task.description, plan: task.plan ?? 'None' });
         ({ result } = await recordEvents(runs, runId, agent.run({ worktreePath, prompt, turnLimit, timeoutMs })));
       } catch (err) {
         result = failed(errorMessage(err));

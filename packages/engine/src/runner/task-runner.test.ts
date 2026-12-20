@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,8 +46,10 @@ async function taskIn(status: TaskStatus): Promise<Task> {
   const clonePath = path.join(tmp, 'clone');
   git(tmp, 'init', '--bare', '-b', 'main', remote);
   git(tmp, 'clone', remote, clonePath);
-  git(clonePath, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false',
-    'commit', '--allow-empty', '-m', 'init');
+  mkdirSync(path.join(clonePath, '.claude'));
+  writeFileSync(path.join(clonePath, '.claude', 'settings.json'), '{"enabledPlugins": {"ponytail@ponytail": true}}');
+  git(clonePath, 'add', '.claude');
+  git(clonePath, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-m', 'init');
   const project = await projects.create({ name: 'demo', clonePath, githubRepo: 'o/demo' });
   return tasks.create({ projectId: project.id, title: 'Add greeting', status });
 }
@@ -120,5 +122,18 @@ describe('task runner', () => {
     expect(await runs.listEvents(run.id)).toEqual([]);
     expect(existsSync(path.join(tmp, 'worktrees'))).toBe(false);
     expect(await statusOf(task)).toBe('awaiting_approval');
+  });
+
+  it('fails the run before the agent starts when the project does not enable ponytail', async () => {
+    const task = await taskIn('implementing');
+    const clonePath = path.join(tmp, 'clone');
+    git(clonePath, 'rm', '-q', '.claude/settings.json');
+    git(clonePath, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-m', 'drop ponytail');
+
+    const run = await execute(task, 'implementing', 'success');
+    expect(run.status).toBe('failed');
+    expect(run.exitReason).toContain('ponytail readiness check failed');
+    expect(await runs.listEvents(run.id)).toEqual([]);
+    expect(await statusOf(task)).toBe('failed');
   });
 });

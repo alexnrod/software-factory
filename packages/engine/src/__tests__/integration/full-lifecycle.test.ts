@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,7 +81,10 @@ async function newTask(checkCommands: string[]): Promise<{ task: Task; project: 
   const clonePath = path.join(tmp, 'clone');
   git(tmp, 'init', '--bare', '-b', 'main', remote);
   git(tmp, 'clone', remote, clonePath);
-  git(clonePath, 'commit', '--allow-empty', '-m', 'init');
+  mkdirSync(path.join(clonePath, '.claude'));
+  writeFileSync(path.join(clonePath, '.claude', 'settings.json'), '{"enabledPlugins": {"ponytail@ponytail": true}}');
+  git(clonePath, 'add', '.claude');
+  git(clonePath, 'commit', '-m', 'init');
   const project = await projects.create({ name: 'demo', clonePath, githubRepo: 'o/demo', checkCommands });
   const task = await tasks.create({ projectId: project.id, title: 'Add greeting', description: 'Add hello.txt.' });
   return { task, project };

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,8 +52,10 @@ afterEach(() => {
 async function plannedTask(): Promise<Task> {
   const clonePath = path.join(tmp, 'clone');
   git(tmp, 'init', '-b', 'main', clonePath);
-  git(clonePath, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false',
-    'commit', '--allow-empty', '-m', 'init');
+  mkdirSync(path.join(clonePath, '.claude'));
+  writeFileSync(path.join(clonePath, '.claude', 'settings.json'), '{"enabledPlugins": {"ponytail@ponytail": true}}');
+  git(clonePath, 'add', '.claude');
+  git(clonePath, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-m', 'init');
   const project = await projects.create({ name: 'demo', clonePath, githubRepo: 'o/demo' });
   return tasks.create({ projectId: project.id, title: 'Add greeting', description: 'Say hello', status: 'planning' });
 }

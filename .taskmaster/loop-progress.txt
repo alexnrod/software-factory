@@ -240,3 +240,14 @@
 - Learnings: a driver that commits the same content twice fails on "nothing to commit", so append. `expect.stringContaining` inside `toMatchObject` fails the typed lint (`no-unsafe-assignment`); compare the full string.
 - Gate: typecheck, lint and test exit 0 (98 tests).
 - Review: one Nice to have, fixed (a redundant PR lookup). No findings rejected.
+
+## Iteration 16, task 28 (done)
+
+- Added `packages/engine/prompts/` with planning.md, implementation.md, verify-fix.md, review.md and review-fix.md. Planning, implementation, verify-fix and review-fix apply `ponytail` at level full; review applies `ponytail-review`. Added `src/prompts.ts`: `renderPrompt(name, vars)` reads the template next to src/ or dist/ and fills `{{key}}`; a placeholder without a value throws.
+- Wired: `planningPrompt` (same JSON output contract as before), the runner's implementing prompt (title, description, approved plan or `None`), the verify loop (check, output, attempt of maxAttempts) and the PR watcher's check fix (verify-fix, attempt 1 of 1). review.md (round, pr, title, description, decisions) and review-fix.md (round, findings) wait for task 27.
+- Added `src/runner/ponytail-check.ts`: `assertPonytail(dir)` throws unless `<dir>/.claude/settings.json` has `enabledPlugins["ponytail@ponytail"] === true`; the message names the file and the fix. The runner calls it on the worktree before the agent starts, so a project without ponytail fails the run and the task.
+- Deviations from the task text: no `{{#if}}`/`{{#each}}` engine; callers format lists as Markdown into one placeholder (task 27 does this for decisions and findings). Missing placeholders throw instead of rendering empty. One sync `renderPrompt` instead of `loadPrompt`/`loadRawPrompt`. Files live in `src/prompts.ts` and `src/runner/ponytail-check.ts`, not `src/__tests__/prompts/` etc.
+- Test clones in task-runner, planning-stage and full-lifecycle tests now commit `.claude/settings.json` with ponytail enabled. New tests: prompts.test.ts (fill, missing key throws, each template has its skill and no leftover placeholder), ponytail-check.test.ts (enabled, disabled, missing key, no enabledPlugins, null, invalid JSON, missing file), and a runner test where the project lacks ponytail.
+- Gate: typecheck, lint and test exit 0 (112 tests). `npm run build` and `dist/prompts.js` resolve the templates.
+- Learnings: `task.description` is non-null in the schema, so `?? ''` fails the typed lint.
+- Review: one Nice to have, left for the retry task: a failed readiness check leaves the worktree; after the project is fixed, a retry reuses the stale worktree and fails again. Same open point as task 9 (stale branch on retry). No findings rejected.

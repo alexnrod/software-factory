@@ -24,6 +24,8 @@ Updated 20-12-2026.
 - The review stage reuses `ponytail-task-to-pr` step 4: fresh reviewer run with `ponytail-review`, one GitHub review per round, a fix run that fixes, answers and resolves, a decisions list for rejected findings. Default 3 rounds.
 - `ponytail-task-to-pr` is not invoked directly. It waits for a user's go and runs in one session; the factory runs its stages as separate runs.
 - Target projects need the ponytail plugin enabled; the readiness check enforces it. pet-diary already has it.
+- The readiness check reads the committed `.claude/settings.json` in the task's worktree before every agent run; without `"enabledPlugins": {"ponytail@ponytail": true}` the run and the task fail with the fix in the exit reason.
+- Prompt templates in `packages/engine/prompts/` use plain `{{key}}` placeholders; callers format lists (review decisions, findings) as Markdown.
 
 SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It covers the same flow but needs Postgres, RabbitMQ, a Go server, a Fleet Manager and Docker runners, and its factory feature is experimental. We reuse its ideas: stages per task, a verify loop that returns failures to the agent, the work-order lifecycle and a factory YAML per project.
 

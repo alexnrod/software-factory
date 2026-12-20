@@ -3,6 +3,7 @@ import type { Db } from '../db/connection.js';
 import { createProjectRepository, type Project } from '../db/repositories/project-repository.js';
 import { createRunRepository } from '../db/repositories/run-repository.js';
 import { createTaskRepository, type Task } from '../db/repositories/task-repository.js';
+import { renderPrompt } from '../prompts.js';
 import type { AgentDriver } from '../runner/agent-driver.js';
 import { splitRepo, type GitHost, type PR } from '../runner/git-host.js';
 import { errorMessage, failed, recordEvents } from '../runner/task-runner.js';
@@ -36,7 +37,7 @@ export function createPRWatcher(db: Db, { gitHost, worktrees, agent, turnLimit, 
     const log = (await gitHost.getCheckLog(owner, repo, check)).slice(-MAX_OUTPUT_CHARS);
     const sessionId = await runs.latestSessionId(task.id);
     const worktreePath = worktrees.worktreePath(project, task);
-    const prompt = `The PR check \`${check.name}\` failed (${check.url}):\n\n${log}\n\nFix the cause, then commit.`;
+    const prompt = renderPrompt('verify-fix', { check: `\`${check.name}\` (${check.url})`, output: log, attempt: 1, maxAttempts: 1 });
     const options = { worktreePath, prompt, turnLimit, timeoutMs };
 
     const run = await runs.create({ taskId: task.id, stage: 'verifying', checkName: check.name });

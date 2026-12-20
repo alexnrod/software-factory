@@ -4,6 +4,7 @@ import type { Db } from '../db/connection.js';
 import type { Project } from '../db/repositories/project-repository.js';
 import { createRunRepository } from '../db/repositories/run-repository.js';
 import { createTaskRepository, type Task } from '../db/repositories/task-repository.js';
+import { renderPrompt } from '../prompts.js';
 import type { AgentDriver } from './agent-driver.js';
 import { errorMessage, failed, recordEvents } from './task-runner.js';
 
@@ -53,7 +54,7 @@ export function createVerifyLoop(db: Db, { agent, turnLimit, timeoutMs, maxAttem
         if (attempt >= maxAttempts) break;
 
         const run = await runs.create({ taskId: task.id, stage: 'verifying' });
-        const prompt = `The check \`${failure.command}\` failed:\n\n${failure.output}\n\nFix the cause, then commit.`;
+        const prompt = renderPrompt('verify-fix', { check: `\`${failure.command}\``, output: failure.output, attempt, maxAttempts });
         let result;
         try {
           let next: string | undefined;
