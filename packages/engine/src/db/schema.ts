@@ -52,6 +52,7 @@ export const tasks = pgTable('tasks', {
   attemptCount: integer('attempt_count').notNull().default(0),
   plan: text('plan'),
   readinessAssessment: text('readiness_assessment'),
+  prUrl: text('pr_url'), // set when the review stage starts on the opened PR
   createdAt: createdAt(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()

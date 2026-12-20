@@ -93,6 +93,7 @@ export function createReviewStage(db: Db, { agent, gitHost, worktrees, turnLimit
 
   return {
     async review(task: Task, project: Project, pr: PR): Promise<boolean> {
+      await tasks.setPrUrl(task.id, pr.url);
       const worktreePath = worktrees.worktreePath(project, task);
       for (let round = 1; round <= project.maxReviewRounds; round++) {
         const rejected = await reviews.listRejected(task.id);

@@ -61,6 +61,7 @@ describe('review stage', () => {
 
     expect(r.ok).toBe(true);
     expect(r.task?.status).toBe('review');
+    expect(r.task?.prUrl).toBe('https://github.com/o/demo/pull/1');
     expect(r.runs.map((run) => [run.stage, run.status, run.cost])).toEqual([
       ['reviewing', 'succeeded', 0.02], ['reviewing', 'succeeded', 0.03], ['reviewing', 'succeeded', 0.01],
     ]);

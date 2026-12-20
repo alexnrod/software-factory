@@ -315,3 +315,14 @@
 - Gate: typecheck, lint and test exit 0 (146 tests). `npm run build --workspace=web` passes.
 - Learnings: Vitest's transform handles TSX through the web tsconfig (`jsx: react-jsx`) with no plugin. Call `cleanup()` in `afterEach`, because globals are off and Testing Library does not auto-clean.
 - Review: two Nice to have. Fixed: the hooks lint glob now also covers `.ts`. Not fixed: no test for the newest-response-wins check (a few lines; at worst the board is stale until the next event). No findings rejected.
+
+## Iteration 26, task 22 (done)
+
+- Added `packages/web/src/components/TaskDetail.tsx` (+ `TaskDetail.css`): title, status, priority, total cost, PR link, description, plan with readiness, approvals, and one `<details>` per run (stage, status, cost, tokens, exit reason, event log; open while running). `App` routes `#/tasks/<id>` to the detail and everything else to the board via `hashchange`. `getJson` is now exported from Board.tsx.
+- Live updates: one EventSource. A `tasks` change for this id or a `runs` change for this task reloads task, runs, approvals and every run's events (newest load wins). A `run_events` change for one of its runs refetches only that run's events; events are append-only, so a shorter (older) response never replaces a longer one.
+- PR link: there was no stored PR URL. Added `tasks.pr_url` (migration `0005_task_pr_url.sql`, applied to `factory`; tests migrate `factory_test`) and `tasks.setPrUrl`; the review stage stores `pr.url` when it starts, so the link exists from `reviewing` on. review-stage.test.ts checks it.
+- Deviations: plan and description render as pre-wrapped text, no Markdown renderer (no new dependency). Tool input and output in the log are clipped at 500 chars.
+- Test `TaskDetail.test.tsx`: all sections and costs, hidden plan/approvals/PR link, events in order per run, a live event appended with only that run refetched and other tasks' events ignored, a task change reloads, 404 alert and stream closed on unmount, hash routing to the detail and back to the board.
+- Gate: typecheck, lint and test exit 0 (152 tests). `npm run build --workspace=web` passes.
+- Learnings: `<details aria-label>` has role `group` in Testing Library. jsdom does not fire `hashchange` on `location.hash =`; dispatch it in tests.
+- Review: one Nice to have fixed (an older failed load could show an error over newer data). Not fixed: each run heartbeat (30 s) reloads all event logs of the open task; fine for one user.
