@@ -19,5 +19,5 @@ RULES:
 - Never call Claude, GitHub or the network from tests. Use the fakes.
 - Never push, never open PRs, never touch files outside this repository.
 - If a command is denied by the sandbox or the permission rules, do not work around it. Record it in the progress file and output <loop-blocked>REASON</loop-blocked>.
-- If the gate cannot pass after a reasonable effort, set the task to `blocked`, write why in the progress file, commit, and stop.
+- If the gate cannot pass after a reasonable effort, or the task needs a decision the PRD does not make, set the task to `blocked`, write why in the progress file, commit, and output <loop-blocked>REASON</loop-blocked>. Alex fixes blockers; do not continue with other tasks.
 - If all tasks are done, output <loop-complete>ALL_DONE</loop-complete>.
