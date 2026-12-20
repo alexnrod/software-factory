@@ -5,6 +5,7 @@ export interface ListTask {
   projectId: number;
   epicId: number | null;
   title: string;
+  description: string;
   priority: "high" | "medium" | "low";
   status: string;
   attemptCount: number;
@@ -21,7 +22,7 @@ export interface Live {
   lastTool: string | null;
 }
 
-const STATES: Record<string, { label: string; tone: string; hue?: string }> = {
+export const STATES: Record<string, { label: string; tone: string; hue?: string }> = {
   backlog: { label: "Backlog", tone: "idle" },
   planning: { label: "Planning", tone: "run", hue: "plan" },
   awaiting_approval: { label: "Awaiting approval", tone: "you" },

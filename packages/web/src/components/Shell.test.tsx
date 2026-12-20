@@ -142,3 +142,15 @@ it("toggles the board with B and closes the board drawer with Escape", () => {
   fireEvent.keyDown(window, { key: "b" });
   expect(location.hash).toBe("#/");
 });
+
+it("focuses the search with /, but not while Create is open", () => {
+  render(<Harness />);
+  const q = document.body.appendChild(Object.assign(document.createElement("input"), { id: "q" }));
+  fireEvent.keyDown(window, { key: "n" });
+  fireEvent.keyDown(window, { key: "/" });
+  expect(document.activeElement).not.toBe(q);
+  fireEvent.keyDown(window, { key: "Escape" });
+  fireEvent.keyDown(window, { key: "/" });
+  expect(document.activeElement).toBe(q);
+  q.remove();
+});

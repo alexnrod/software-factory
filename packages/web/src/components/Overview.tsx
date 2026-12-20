@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Board, getJson } from "./Board";
+import { FilterBar, filterTasks, filtersActive, NO_FILTERS } from "./FilterBar";
 import { subscribe } from "../live";
 import type { Route } from "./Shell";
 import { byPrio, NEEDS, RUNNING, TaskCard, type ListTask, type Live } from "./TaskCard";
@@ -46,6 +47,7 @@ export function Overview({ route }: { route: Route }) {
   const [epics, setEpics] = useState(new Map<number, string>());
   const [live, setLive] = useState<Record<number, Live>>({});
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState(NO_FILTERS);
   const wide = useWide();
 
   useEffect(() => {
@@ -64,7 +66,11 @@ export function Overview({ route }: { route: Route }) {
           if (!run) return undefined;
           // shortcut: refetches the whole event list per event, add an endpoint for the latest event if logs get long.
           const events = await getJson<ToolEvent[]>(`/api/runs/${String(run.id)}/events`);
-          return { runId: run.id, startedAt: run.startedAt, lastTool: toolSummary(events) };
+          return {
+            runId: run.id,
+            startedAt: run.startedAt,
+            lastTool: toolSummary(events),
+          };
         })
         .then(
           (info) => {
@@ -109,29 +115,35 @@ export function Overview({ route }: { route: Route }) {
     };
   }, []);
 
-  const all = tasks ?? [];
+  const all = filterTasks(tasks ?? [], filters);
+  const active = filtersActive(filters);
   const needs = all.filter((t) => NEEDS.includes(t.status)).sort((a, b) => NEEDS.indexOf(a.status) - NEEDS.indexOf(b.status) || byPrio(a, b));
   const running = all.filter((t) => RUNNING.includes(t.status));
   const backlog = all.filter((t) => t.status === "backlog").sort(byPrio);
   const done = all.filter((t) => t.status === "done" || t.status === "rejected").sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   const board = route.view === "board";
   // On a wide overview the detail pane is never empty: show the first task that needs attention. The board opens it as a drawer only on selection.
-  const selected = route.id ?? (wide && !board ? (needs[0] ?? running[0] ?? all[0])?.id ?? null : null);
+  const selected = route.id ?? (wide && !board ? ((needs[0] ?? running[0] ?? all[0])?.id ?? null) : null);
   const card = (t: ListTask) => (
-    <TaskCard key={t.id} task={t} href={`${board ? "#/board/" : "#/task/"}${String(t.id)}`} project={projects.get(t.projectId) ?? ""} epic={t.epicId === null ? undefined : epics.get(t.epicId)} live={live[t.id]} selected={t.id === selected} />
+    <TaskCard
+      key={t.id}
+      task={t}
+      href={`${board ? "#/board/" : "#/task/"}${String(t.id)}`}
+      project={projects.get(t.projectId) ?? ""}
+      epic={t.epicId === null ? undefined : epics.get(t.epicId)}
+      live={live[t.id]}
+      selected={t.id === selected}
+    />
   );
 
+  // While filtering, empty groups hide instead of showing their empty-state copy.
   const group = (title: string, items: ListTask[], empty: ReactNode) =>
-    (items.length > 0 || empty) && (
+    (items.length > 0 || (empty && !active)) && (
       <section className="group" aria-label={title}>
         <h2>
           {title} <span>{items.length}</span>
         </h2>
-        {items.length > 0 ? (
-          <ul>{items.map(card)}</ul>
-        ) : (
-          empty
-        )}
+        {items.length > 0 ? <ul>{items.map(card)}</ul> : empty}
       </section>
     );
 
@@ -141,59 +153,84 @@ export function Overview({ route }: { route: Route }) {
     </p>
   );
 
+  const filterBar = <FilterBar filters={filters} onChange={setFilters} shown={all.length} total={tasks?.length ?? 0} projects={projects} epics={epics} />;
+
   if (board)
     return (
-      <main className="body">
-        {alert}
-        <Board tasks={tasks} card={card} />
-        <div className="scrim" aria-hidden="true" onClick={() => (location.hash = "#/board")}></div>
-        <article className="pane detail" aria-label="Task detail">
-          {selected !== null && <TaskDetail key={selected} taskId={selected} back="#/board" projects={projects} epics={epics} />}
-        </article>
-      </main>
+      <>
+        {filterBar}
+        <main className="body">
+          {alert}
+          <Board tasks={tasks && all} card={card} />
+          <div className="scrim" aria-hidden="true" onClick={() => (location.hash = "#/board")}></div>
+          <article className="pane detail" aria-label="Task detail">
+            {selected !== null && <TaskDetail key={selected} taskId={selected} back="#/board" projects={projects} epics={epics} />}
+          </article>
+        </main>
+      </>
     );
 
   return (
-    <main className="body">
-      <section className="pane list" aria-label="Tasks" aria-busy={tasks === null}>
-        {alert}
-        {tasks === null ? (
-          <p className="sr-only">Loading tasks</p>
-        ) : (
-          <>
-            {group(
-              "Needs you",
-              needs,
-              <p className="empty">
-                <strong>Nothing is waiting for you</strong>Plans to approve, pull requests to merge and failed tasks show up here.
-              </p>,
-            )}
-            {group("Running now", running, <p className="empty">No agent is running.</p>)}
-            {group(
-              "Backlog",
-              backlog,
-              <div className="empty">
-                <strong>The backlog is empty</strong>Agents pick up work from here in priority order. Describe the next thing to build.
-              </div>,
-            )}
-            {group("Recently done", done, null)}
-          </>
-        )}
-        <p className="keys" aria-hidden="true">
-          <span>
-            <kbd>N</kbd> create
-          </span>
-          <span>
-            <kbd>B</kbd> board
-          </span>
-          <span>
-            <kbd>Esc</kbd> close
-          </span>
-        </p>
-      </section>
-      <article className="pane detail" aria-label="Task detail">
-        {selected !== null && <TaskDetail key={selected} taskId={selected} back="#/" projects={projects} epics={epics} />}
-      </article>
-    </main>
+    <>
+      {filterBar}
+      <main className="body">
+        <section className="pane list" aria-label="Tasks" aria-busy={tasks === null}>
+          {alert}
+          {tasks === null ? (
+            <p className="sr-only">Loading tasks</p>
+          ) : all.length === 0 && active ? (
+            <div className="empty">
+              <strong>No task matches these filters</strong>Change the search text or clear the filters to see all {tasks.length} tasks.
+              <br />
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  setFilters(NO_FILTERS);
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <>
+              {group(
+                "Needs you",
+                needs,
+                <p className="empty">
+                  <strong>Nothing is waiting for you</strong>Plans to approve, pull requests to merge and failed tasks show up here.
+                </p>,
+              )}
+              {group("Running now", running, <p className="empty">No agent is running.</p>)}
+              {group(
+                "Backlog",
+                backlog,
+                <div className="empty">
+                  <strong>The backlog is empty</strong>Agents pick up work from here in priority order. Describe the next thing to build.
+                </div>,
+              )}
+              {group("Recently done", done, null)}
+            </>
+          )}
+          <p className="keys" aria-hidden="true">
+            <span>
+              <kbd>/</kbd> search
+            </span>
+            <span>
+              <kbd>N</kbd> create
+            </span>
+            <span>
+              <kbd>B</kbd> board
+            </span>
+            <span>
+              <kbd>Esc</kbd> close
+            </span>
+          </p>
+        </section>
+        <article className="pane detail" aria-label="Task detail">
+          {selected !== null && <TaskDetail key={selected} taskId={selected} back="#/" projects={projects} epics={epics} />}
+        </article>
+      </main>
+    </>
   );
 }

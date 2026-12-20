@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Overview, toolSummary } from "./Overview";
 
@@ -26,6 +26,7 @@ const task = (status: string, extra: object = {}) => ({
   projectId: 1,
   epicId: null,
   title: `${status} ${String(seq)}`,
+  description: "",
   priority: "medium",
   status,
   attemptCount: 0,
@@ -169,6 +170,59 @@ it("closes the stream on unmount and shows a load error", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("/api/epics");
   unmount();
   expect(FakeEventSource.last?.closed).toBe(true);
+});
+
+it("filters by search, project, epic, state and priority, counts and clears", async () => {
+  api["/api/projects"] = [
+    { id: 1, name: "pet-diary" },
+    { id: 2, name: "shop" },
+  ];
+  api["/api/tasks"] = [
+    task("backlog", { title: "Add login", priority: "high" }),
+    task("failed", { title: "Fix cart", description: "checkout breaks", projectId: 2, epicId: 4 }),
+    task("implementing", { title: "Reminder push", epicId: 4 }),
+    task("review", { title: "Dark mode", priority: "low" }),
+  ];
+  render(<Overview route={{ view: "overview", id: null }} />);
+  await screen.findByText("4 tasks");
+  const pick = (label: string, value: string) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  };
+  pick("Search tasks", "CHECKOUT");
+  expect(titles("Needs you")).toEqual(["T-2Fix cart"]);
+  expect(screen.queryByRole("region", { name: "Backlog" })).toBeNull();
+  expect(screen.getByText("1 of 4 tasks")).toBeTruthy();
+  pick("Search tasks", "t-1");
+  expect(titles("Backlog")).toEqual(["T-1Add login"]);
+  pick("Search tasks", "");
+  pick("Project", "2");
+  expect(screen.getByText("1 of 4 tasks")).toBeTruthy();
+  pick("Project", "");
+  pick("Epic", "none");
+  expect(screen.getByText("2 of 4 tasks")).toBeTruthy();
+  pick("Epic", "4");
+  pick("State", "running");
+  expect(titles("Running now")).toEqual(["T-3Reminder push"]);
+  pick("Epic", "");
+  pick("State", "needs");
+  expect(titles("Needs you")).toEqual(["T-4Dark mode", "T-2Fix cart"]);
+  pick("Priority", "low");
+  expect(screen.getByText("1 of 4 tasks")).toBeTruthy();
+  pick("State", "backlog");
+  expect(screen.getByText("No task matches these filters")).toBeTruthy();
+  fireEvent.click(within(screen.getByRole("search")).getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByText("4 tasks")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLSelectElement>("State").value).toBe("");
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+});
+
+it("filters the board too", async () => {
+  api["/api/tasks"] = [task("backlog", { title: "Add login" }), task("done", { title: "Ship it" })];
+  render(<Overview route={{ view: "board", id: null }} />);
+  await screen.findByText("2 tasks");
+  fireEvent.change(screen.getByLabelText("Search tasks"), { target: { value: "ship" } });
+  expect(within(screen.getByRole("region", { name: "Backlog" })).getByText("Backlog is empty. Press N to create a task.")).toBeTruthy();
+  expect(titles("Done")).toEqual(["T-2Ship it"]);
 });
 
 it("summarizes the latest tool call", () => {

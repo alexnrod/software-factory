@@ -68,6 +68,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       if (k === "n") {
         e.preventDefault();
         setCreating(true);
+      } else if (k === "/") {
+        e.preventDefault();
+        document.getElementById("q")?.focus(); // the FilterBar's search, absent on Epics
       } else if (k === "b") location.hash = route.view === "board" ? "#/" : "#/board";
     };
     addEventListener("keydown", onKey);

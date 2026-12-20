@@ -509,3 +509,15 @@
 - Gate: typecheck, lint and test exit 0 (216 tests). `npm run build --workspace=web` passes. docs/plan.md records the Create dialog.
 - Learnings: `form.requestSubmit()` ignores a disabled submit button, so guard the submit handler on `busy`. `getByText` also matches a hidden textarea's value; pass `{ selector: "div" }`.
 - Review: two Should fix (double Ctrl+Enter created duplicates; a failed start left a created task behind an unclear error), both fixed. None rejected.
+
+## Iteration 17, task 42 (done)
+
+- New `FilterBar.tsx`: search, project, epic (with "No epic"), state ("Needs you", "Running now", then a "Single state" group), priority, a "Clear filters" button shown only while a filter is set, and the count ("N tasks" or "X of N tasks"). `filterTasks(tasks, filters)` is a pure function. Search matches title, description and `t-<id>` (substring, so "t-1" also matches T-10, the same as the design).
+- `Overview` holds the filter state and renders the bar as a fragment sibling of `main.body`, so `.filters` sits in the `.app` grid row from the design. Both the overview groups and the Board get the filtered list. While a filter is set, empty groups are hidden, and with no matches the design's "No task matches these filters" box with its own Clear button is shown. The `/` hint was added to the keys line.
+- `/` is handled in Shell's existing key handler (`document.getElementById("q")?.focus()`), so it gets the same guards as N and B (typing, modifiers, Create open).
+- `ListTask` gained `description` (the list API already returns full rows). `STATES` in TaskCard is exported for the state options.
+- Deviations: filters are React state, not URL params. They reset when you open Epics or reload. No J/K navigation (it was not part of this task).
+- Tests: Overview.test (each filter, meta states, count, empty state, Clear resets, the board is filtered), Shell.test (`/` focuses the search, but not while Create is open).
+- Gate: typecheck, lint and test exit 0 (219 tests). docs/plan.md records the filter bar.
+- Learnings: the repo has no prettier config. Its code matches `prettier --print-width 200`; the default width reflows whole files. `npx prettier` downloads it on every run because it is not installed.
+- Review: one Nice to have (FilterBar's own `/` listener fired with Create open and repeated Shell's guards), fixed by moving it to Shell. None rejected.
