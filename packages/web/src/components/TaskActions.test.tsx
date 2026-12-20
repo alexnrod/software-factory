@@ -5,7 +5,10 @@ import { TaskActions } from "./TaskActions";
 import { TaskDetail } from "./TaskDetail";
 
 class FakeEventSource {
+  static CLOSED = 2;
   static last: FakeEventSource | undefined;
+  readyState = 0;
+  onerror: (() => void) | null = null;
   onopen: (() => void) | null = null;
   onmessage: ((e: MessageEvent<string>) => void) | null = null;
   constructor(readonly url: string) {
@@ -80,4 +83,15 @@ it("shows retry only for a failed task and the API error when it is refused", as
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Task 7 is backlog, expected failed");
   expect(posts).toEqual([{ url: "/api/tasks/7/retry", body: {} }]);
+});
+
+it("turns the actions off while the live connection is lost", () => {
+  render(<TaskActions taskId={7} status="failed" />);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Retry" }).disabled).toBe(false);
+  act(() => {
+    const es = FakeEventSource.last;
+    if (es) es.readyState = 2;
+    es?.onerror?.();
+  });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Retry" }).disabled).toBe(true);
 });

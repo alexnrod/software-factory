@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Board, getJson } from "./Board";
+import { subscribe } from "../live";
 import type { Route } from "./Shell";
 import { byPrio, NEEDS, RUNNING, TaskCard, type ListTask, type Live } from "./TaskCard";
 import { TaskDetail } from "./TaskDetail";
@@ -8,12 +9,6 @@ interface Named {
   id: number;
   name?: string;
   title?: string;
-}
-
-interface Change {
-  table: string;
-  taskId: number | null;
-  runId: number | null;
 }
 
 interface ToolEvent {
@@ -100,17 +95,17 @@ export function Overview({ route }: { route: Route }) {
     };
 
     load();
-    const events = new EventSource("/api/events");
-    events.onopen = load; // after a reconnect, changes made while offline are picked up
-    events.onmessage = (e: MessageEvent<string>) => {
-      const c = JSON.parse(e.data) as Change;
-      const taskId = c.table === "tasks" ? null : c.table === "runs" ? c.taskId : c.runId === null ? undefined : runOf[c.runId];
-      if (taskId === null) load();
-      else if (taskId !== undefined && current.some((t) => t.id === taskId && RUNNING.includes(t.status))) loadLive(taskId);
-    };
+    const unsubscribe = subscribe({
+      onOpen: load,
+      onChange: (c) => {
+        const taskId = c.table === "tasks" ? null : c.table === "runs" ? c.taskId : c.runId === null ? undefined : runOf[c.runId];
+        if (taskId === null) load();
+        else if (taskId !== undefined && current.some((t) => t.id === taskId && RUNNING.includes(t.status))) loadLive(taskId);
+      },
+    });
     return () => {
       closed = true;
-      events.close();
+      unsubscribe();
     };
   }, []);
 

@@ -7,6 +7,6 @@
 .detail ul { padding-left: 1.25rem; margin: 0; }
 .detail details { background: #23233d; border-radius: 0.5rem; padding: 0.5rem; margin-bottom: 0.5rem; }
 .detail summary { cursor: pointer; }
-.detail .log { font-family: ui-monospace, monospace; font-size: 0.75rem; padding-left: 1.5rem; }
+.detail .log { font-family: ui-monospace, monospace; font-size: 0.75rem; padding-left: 1.5rem; max-height: 24rem; overflow: auto; }
 .detail .log li { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.25rem 0; }
 .detail .error { color: #ff8a80; }

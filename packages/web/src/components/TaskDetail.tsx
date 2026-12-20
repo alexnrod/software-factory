@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { subscribe } from "../live";
 import { getJson } from "./Board";
 import "./TaskDetail.css";
 import { TaskActions } from "./TaskActions";
@@ -38,13 +39,6 @@ interface RunEvent {
   payload: { message?: string; tool?: string; input?: unknown; output?: string; cost?: number; tokens?: number };
 }
 
-interface Change {
-  table: string;
-  id: number;
-  taskId: number | null;
-  runId: number | null;
-}
-
 const usd = (cost: number | null) => (cost === null ? "–" : `$${cost.toFixed(2)}`);
 const clip = (text: string) => (text.length > 500 ? `${text.slice(0, 500)}…` : text);
 
@@ -53,6 +47,28 @@ function describeEvent({ eventType, payload: p }: RunEvent): string {
   if (eventType === "tool_result") return clip(p.output ?? "");
   if (eventType === "result") return `${usd(p.cost ?? null)}, ${String(p.tokens)} tokens`;
   return p.message ?? "";
+}
+
+/** A run's event log that keeps the latest line in view until the owner scrolls up. */
+function Log({ count, children }: { count: number; children: ReactNode }) {
+  const ref = useRef<HTMLOListElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    const log = ref.current;
+    if (log && follow.current) log.scrollTop = log.scrollHeight;
+  }, [count]);
+  return (
+    <ol
+      className="log"
+      ref={ref}
+      onScroll={(e) => {
+        const log = e.currentTarget;
+        follow.current = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+      }}
+    >
+      {children}
+    </ol>
+  );
 }
 
 export function TaskDetail({ taskId }: { taskId: number }) {
@@ -96,17 +112,17 @@ export function TaskDetail({ taskId }: { taskId: number }) {
         });
     };
     load();
-    const source = new EventSource("/api/events");
-    source.onopen = load; // after a reconnect, changes made while offline are picked up
-    source.onmessage = (e: MessageEvent<string>) => {
-      const change = JSON.parse(e.data) as Change;
-      if ((change.table === "tasks" && change.id === taskId) || (change.table === "runs" && change.taskId === taskId)) load();
-      else if (change.table === "run_events" && change.runId !== null && runIds.has(change.runId))
-        loadEvents(change.runId).catch(fail);
-    };
+    const unsubscribe = subscribe({
+      onOpen: load,
+      onChange: (change) => {
+        if ((change.table === "tasks" && change.id === taskId) || (change.table === "runs" && change.taskId === taskId)) load();
+        else if (change.table === "run_events" && change.runId !== null && runIds.has(change.runId))
+          loadEvents(change.runId).catch(fail);
+      },
+    });
     return () => {
       closed = true;
-      source.close();
+      unsubscribe();
     };
   }, [taskId]);
 
@@ -165,13 +181,13 @@ export function TaskDetail({ taskId }: { taskId: number }) {
                 {run.stage} · {run.status} · {usd(run.cost)} · {run.tokens ?? "–"} tokens
               </summary>
               {run.exitReason && <p className="error">{run.exitReason}</p>}
-              <ol className="log">
+              <Log count={events[run.id]?.length ?? 0}>
                 {(events[run.id] ?? []).map((e) => (
                   <li key={e.id}>
                     <strong>{e.eventType}</strong> {describeEvent(e)}
                   </li>
                 ))}
-              </ol>
+              </Log>
             </details>
           ))}
         </>

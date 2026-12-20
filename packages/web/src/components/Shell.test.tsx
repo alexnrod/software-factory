@@ -90,14 +90,26 @@ it("shows the live connection state", () => {
   act(() => FakeEventSource.last?.onopen?.());
   expect(conn.textContent).toContain("Live");
   expect(app().dataset.conn).toBe("live");
+  expect(screen.queryByRole("alert")).toBeNull();
   act(() => FakeEventSource.last?.onerror?.());
   expect(conn.textContent).toContain("Reconnecting");
+  act(() => FakeEventSource.last?.onerror?.());
+  expect(screen.getByText(/Reconnecting to the live stream/).parentElement?.textContent).toContain("try 2");
   act(() => {
     const es = FakeEventSource.last;
     if (es) es.readyState = 2;
     es?.onerror?.();
   });
   expect(conn.textContent).toContain("Offline");
+  expect(screen.getByRole("alert").textContent).toContain("Live connection lost");
+
+  const lost = FakeEventSource.last;
+  fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+  expect(FakeEventSource.last).not.toBe(lost);
+  expect(screen.getByText(/Reconnecting to the live stream/).parentElement?.textContent).toContain("try 1");
+  act(() => FakeEventSource.last?.onopen?.());
+  expect(conn.textContent).toContain("Live");
+  expect(screen.queryByText(/Reconnecting to the live stream/)).toBeNull();
 });
 
 it("opens Create with N, closes it with Escape, and ignores N while typing", () => {

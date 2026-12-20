@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { TaskDetail } from "./TaskDetail";
@@ -121,6 +121,36 @@ it("appends live events of its runs and reloads on its own task and run changes"
     es.emit({ table: "tasks", id: 7, taskId: null, runId: null });
   });
   expect(await screen.findByText("done · high · $0.50")).toBeTruthy();
+});
+
+it("keeps the latest log line in view until the owner scrolls up", async () => {
+  render(<TaskDetail taskId={7} />);
+  await waitFor(() => {
+    expect(runLog(2).getAllByRole("listitem")).toHaveLength(2);
+  });
+  const log = runLog(2).getByRole("list");
+  // jsdom has no layout: each line is 100px high in a 100px window.
+  Object.defineProperty(log, "scrollHeight", { get: () => log.children.length * 100 });
+  Object.defineProperty(log, "clientHeight", { value: 100 });
+  Object.defineProperty(log, "scrollTop", { value: 0, writable: true });
+  const append = async (id: number) => {
+    (api["/api/runs/2/events"] as unknown[]).push(event(id, "assistant", { message: `line ${String(id)}` }));
+    act(() => {
+      FakeEventSource.last?.emit({ table: "run_events", id, runId: 2, taskId: null });
+    });
+    await runLog(2).findByText(`line ${String(id)}`);
+  };
+
+  await append(4);
+  expect(log.scrollTop).toBe(300);
+  log.scrollTop = 0;
+  fireEvent.scroll(log);
+  await append(5);
+  expect(log.scrollTop).toBe(0);
+  log.scrollTop = 300; // back at the end
+  fireEvent.scroll(log);
+  await append(6);
+  expect(log.scrollTop).toBe(500);
 });
 
 it("shows an error for an unknown task and closes the stream on unmount", async () => {

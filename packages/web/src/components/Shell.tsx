@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { getJson } from "./Board";
 import { NewTaskForm } from "./NewTaskForm";
 import { PushButton } from "./PushButton";
+import { reconnect, useConn } from "../live";
 
 export interface Route {
   view: "overview" | "board" | "epics";
@@ -10,7 +11,6 @@ export interface Route {
 
 const VIEWS = { overview: "Overview", board: "Board", epics: "Epics" } as const;
 const CONN = { loading: ["idle", "Connecting"], live: ["run", "Live"], reconnecting: ["you", "Reconnecting"], offline: ["bad", "Offline"] } as const;
-type Conn = keyof typeof CONN;
 
 /** `#/`, `#/board[/<id>]`, `#/epics[/<id>]`, `#/task/<id>` (a task in the overview). */
 export function parseRoute(hash: string): Route {
@@ -65,7 +65,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const [theme, setTheme] = useState(initialTheme);
-  const [conn, setConn] = useState<Conn>("loading");
+  const { conn, attempt } = useConn();
+  // The time of the data on screen while the stream is down.
+  const [since, setSince] = useState<Date | null>(null);
+  if ((conn === "live") !== (since === null)) setSince(conn === "live" ? null : new Date());
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
@@ -76,20 +79,6 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   useEffect(() => {
     document.title = `${VIEWS[route.view]} · Millrace`;
   }, [route.view]);
-
-  // shortcut: the indicator holds its own stream next to the views' streams, task 43 shares one connection.
-  useEffect(() => {
-    const events = new EventSource("/api/events");
-    events.onopen = () => {
-      setConn("live");
-    };
-    events.onerror = () => {
-      setConn(events.readyState === EventSource.CLOSED ? "offline" : "reconnecting");
-    };
-    return () => {
-      events.close();
-    };
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -181,6 +170,26 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         )}
         {nav("epics", "#/epics", <path d="M8 2.5l5.5 3L8 8.5 2.5 5.5zM2.5 8.5L8 11.5l5.5-3M2.5 11.3L8 14.3l5.5-3" />)}
       </nav>
+      {conn === "reconnecting" && (
+        <div className="banner" data-tone="you" role="status">
+          <p>
+            <b>Reconnecting to the live stream</b>, try {attempt}. Logs are paused. What you see is from {since?.toLocaleTimeString()}.
+          </p>
+          <button className="btn" type="button" onClick={reconnect}>
+            Try now
+          </button>
+        </div>
+      )}
+      {conn === "offline" && (
+        <div className="banner" data-tone="bad" role="alert">
+          <p>
+            <b>Live connection lost.</b> The factory server did not answer. Approve, reject and retry are off until it is back. Runs continue on the server.
+          </p>
+          <button className="btn" type="button" onClick={reconnect}>
+            Reconnect
+          </button>
+        </div>
+      )}
       {children}
       {creating && (
         <CreateDialog

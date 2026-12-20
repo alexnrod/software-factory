@@ -1,4 +1,5 @@
 import { useState, type SyntheticEvent } from "react";
+import { useConn } from "../live";
 import { postJson } from "./Board";
 import "./forms.css";
 
@@ -8,6 +9,7 @@ export function TaskActions({ taskId, status }: { taskId: number; status: string
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const offline = useConn().conn === "offline";
 
   if (status !== "awaiting_approval" && status !== "failed") return null;
 
@@ -35,7 +37,7 @@ export function TaskActions({ taskId, status }: { taskId: number; status: string
     <section className="form" aria-label="Actions">
       {error && <p role="alert">{error}</p>}
       {status === "failed" ? (
-        <button disabled={busy} onClick={() => { act("retry"); }}>
+        <button disabled={busy || offline} onClick={() => { act("retry"); }}>
           Retry
         </button>
       ) : rejecting ? (
@@ -45,17 +47,17 @@ export function TaskActions({ taskId, status }: { taskId: number; status: string
             <button type="button" className="secondary" onClick={() => { setRejecting(false); }}>
               Cancel
             </button>
-            <button type="submit" disabled={busy}>
+            <button type="submit" disabled={busy || offline}>
               Submit rejection
             </button>
           </div>
         </form>
       ) : (
         <div className="row">
-          <button disabled={busy} onClick={() => { act("approve"); }}>
+          <button disabled={busy || offline} onClick={() => { act("approve"); }}>
             Approve
           </button>
-          <button className="secondary" disabled={busy} onClick={() => { setRejecting(true); }}>
+          <button className="secondary" disabled={busy || offline} onClick={() => { setRejecting(true); }}>
             Reject
           </button>
         </div>

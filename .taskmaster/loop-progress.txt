@@ -442,3 +442,14 @@
 - Tests `Board.test.tsx` (replaces the legacy board tests): column grouping, counts, sort, empty texts, no auto-select; card href and aria-current, drawer Close link, scrim click.
 - Gate: typecheck, lint and test exit 0 (194 tests; 4 legacy board tests replaced by 2). `npm run build --workspace=web` passes.
 - Review: no findings. None rejected.
+
+## Iteration 9, task 43 (done)
+
+- Added `packages/web/src/live.ts`: one shared `EventSource` (`subscribe({onChange, onOpen, onConn})`, opened by the first listener and closed after the last), `reconnect()` and `useConn()`. Each `onerror` while the browser retries is one try; try 6, or `readyState === CLOSED`, closes the stream and sets offline. `reconnect()` closes the stream, sets reconnecting try 1 and opens a new one.
+- Shell, Overview, TaskDetail and TaskActions use it; the three separate streams are gone. Shell shows the design's banner (reconnecting with try count and the time of the data on screen, "Try now"; offline with "Reconnect"). TaskActions disables Approve, Reject, Submit rejection and Retry while offline. TaskDetail's run log is a `Log` component that scrolls to the latest line on each new event unless the owner scrolled up (`.log` now has `max-height: 24rem; overflow: auto`).
+- Running clocks already ticked every second (task 37); nothing changed there.
+- Deviations: banner copy says "Logs are paused." because the clocks keep ticking (the design says "Logs and timers"), and "did not answer." without "after 5 tries", because a proxy 502 closes the stream after one try. No "Latest" button in the log foot and no toast on reconnect: task 39 builds the design's log panel. No separate `useSSE.ts`/`ConnectionIndicator.tsx` files; the indicator stays in Shell.
+- Tests: `live.test.ts` (sharing and closing, try count up to offline, reconnect resets, immediate offline on CLOSED), Shell banner and Reconnect button, TaskDetail log follow (jsdom layout faked with `Object.defineProperty` on scrollHeight/clientHeight/scrollTop), TaskActions disabled offline.
+- Gate: typecheck, lint and test exit 0 (199 tests). docs/plan.md records the connection behaviour.
+- Learnings: `react-hooks/set-state-in-effect` rejects deriving state in an effect; the "adjust state during render" pattern (`if (cond) setX(...)`) passes. Test fakes for EventSource need `static CLOSED` and `readyState` if the test fires `onerror`.
+- Review: one Should fix (offline copy claimed 5 tries after an early browser close), fixed. One Nice to have not fixed: a collapsed run's log does not jump to the end when opened, only on the next event; task 39 rebuilds the log. No findings rejected.
