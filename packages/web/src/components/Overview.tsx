@@ -25,7 +25,7 @@ export function toolSummary(events: ToolEvent[]): string | null {
   return `${ev.payload.tool ?? ""} ${typeof arg === "string" ? arg : ""}`.trim();
 }
 
-function useWide(): boolean {
+export function useWide(): boolean {
   const [wide, setWide] = useState(() => matchMedia("(min-width: 900px)").matches);
   useEffect(() => {
     const mq = matchMedia("(min-width: 900px)");

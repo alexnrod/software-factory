@@ -3,7 +3,7 @@ import { postJson } from "./Board";
 import "./forms.css";
 
 /** Creates a backlog task; the board picks it up through its task change event. */
-export function NewTaskForm({ projects }: { projects: Map<number, string> }) {
+export function NewTaskForm({ projects, epicId }: { projects: Map<number, string>; epicId?: number }) {
   const [projectId, setProjectId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -14,7 +14,7 @@ export function NewTaskForm({ projects }: { projects: Map<number, string> }) {
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
     setBusy(true);
-    postJson("/api/tasks", { projectId: Number(projectId), title, description, priority })
+    postJson("/api/tasks", { projectId: Number(projectId), epicId, title, description, priority })
       .then(() => {
         setTitle("");
         setDescription("");

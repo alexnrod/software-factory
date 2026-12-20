@@ -488,3 +488,14 @@
 - Tests in program.test.ts: add and list epics (with description stored), task linked to an epic, unknown epic rejected with no task created. The truncate now includes `epics`.
 - Gate: typecheck, lint and test exit 0 (207 tests). docs/plan.md unchanged.
 - Review: no findings. None rejected.
+
+## Iteration 15, task 40 (done)
+
+- Iteration 14 left the work uncommitted with task 40 in progress. This iteration checked it, reviewed it and finished it.
+- `EpicsView.tsx`: the list shows epic cards (E-id, title, a progress bar with one colored segment per task in state order, "X of Y done, Z need(s) you, W running"). The detail shows the header with Add task, a large bar, tasks sorted by state (TaskCard linking to `#/task/<id>`), the description, and cost, tokens, runs and tasks from `/api/epics/:id`. A wide screen opens the first epic; a narrow one shows the list until an epic is picked. It reloads when `tasks` or `runs` change.
+- Add task opens the Shell's `CreateDialog` (now exported, takes `epicId`); `NewTaskForm` posts `epicId`. `useWide`, `usd`, `tok` and `When` are exported for reuse. App renders EpicsView for `#/epics`.
+- Deviations: the description shows as plain pre-wrapped text, the same as the task detail (no Markdown renderer). Running cards in the epic show no live tool line or clock (marked `shortcut:`).
+- Tests `EpicsView.test.tsx`: list and segment colors, wide auto-select with task order and totals, Add task posting with epicId, unknown epic error keeps the list, empty state.
+- Gate: typecheck, lint and test exit 0 (212 tests). docs/plan.md unchanged.
+- Learnings: `x?.length && <el/>` renders "0" in React; wrap it in `Boolean()`.
+- Review: one Nice to have (wide screen with no epics said "No epic selected" next to "No epics yet"), fixed. None rejected.

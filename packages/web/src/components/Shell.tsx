@@ -39,7 +39,7 @@ function initialTheme(): string {
   return localStorage.getItem("millrace-theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 }
 
-function CreateDialog({ onClose }: { onClose: () => void }) {
+export function CreateDialog({ onClose, epicId }: { onClose: () => void; epicId?: number }) {
   const [projects, setProjects] = useState(new Map<number, string>());
   useEffect(() => {
     getJson<{ id: number; name: string }[]>("/api/projects").then(
@@ -54,7 +54,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
     <dialog open className="dlg" aria-labelledby="newH">
       <div className="form">
         <h2 id="newH">Create</h2>
-        <NewTaskForm projects={projects} />
+        {epicId !== undefined && <p className="muted">Task in epic E-{epicId}</p>}
+        <NewTaskForm projects={projects} epicId={epicId} />
         <button className="btn btn-quiet" type="button" onClick={onClose}>
           Cancel
         </button>

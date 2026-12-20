@@ -52,11 +52,11 @@ const RUN_STATUS: Record<string, string> = { running: "Running", succeeded: "Suc
 const SEV: Record<string, string> = { must: "Must fix", should: "Should fix", nice: "Nice to have" };
 const RESOLUTION = { fixed: "Fixed", rejected: "Declined by agent", open: "Open" };
 
-const usd = (n: number) => `$${n.toFixed(2)}`;
-const tok = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : String(n));
+export const usd = (n: number) => `$${n.toFixed(2)}`;
+export const tok = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : String(n));
 const dur = (s: number) => (s >= 60 ? `${String(Math.floor(s / 60))} min ${String(Math.floor(s % 60))} s` : `${String(Math.floor(s))} s`);
 const clip = (text: string) => (text.length > 500 ? `${text.slice(0, 500)}…` : text);
-const When = ({ iso }: { iso: string }) => (
+export const When = ({ iso }: { iso: string }) => (
   <time dateTime={iso} title={new Date(iso).toLocaleString()}>
     {rel(iso)}
   </time>
