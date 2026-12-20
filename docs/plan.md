@@ -21,7 +21,7 @@ Updated 20-12-2026.
 
 - This repo enables the `ponytail@ponytail` plugin at project scope; the bootstrap loop's sessions load it.
 - Planning and implementation prompts apply the `ponytail` skill.
-- The review stage reuses `ponytail-task-to-pr` step 4: fresh reviewer run with `ponytail-review`, one GitHub review per round, a fix run that fixes, answers and resolves, a decisions list for rejected findings. Default 3 rounds.
+- The review stage reuses `ponytail-task-to-pr` step 4: fresh reviewer run with `ponytail-review`, one GitHub review per round, a fix run that fixes, answers and resolves, a decisions list for rejected findings. Default 3 rounds. The agents post the review and resolve threads with `gh`; each run ends with JSON (findings, or one decision per thread) that the factory stores. After a fix run the factory runs the project checks and pushes; a failing check fails the task.
 - `ponytail-task-to-pr` is not invoked directly. It waits for a user's go and runs in one session; the factory runs its stages as separate runs.
 - Target projects need the ponytail plugin enabled; the readiness check enforces it. pet-diary already has it.
 - The readiness check reads the committed `.claude/settings.json` in the task's worktree before every agent run; without `"enabledPlugins": {"ponytail@ponytail": true}` the run and the task fail with the fix in the exit reason.

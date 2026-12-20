@@ -1,0 +1,4 @@
+[
+  { "type": "assistant", "message": "No findings, so I posted no review.\n{\"reviewUrl\": null, \"findings\": []}" },
+  { "type": "result", "cost": 0.01, "tokens": 900, "sessionId": "55555555-5555-4555-8555-555555555555" }
+]

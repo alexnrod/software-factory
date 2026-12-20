@@ -1,0 +1,7 @@
+[
+  { "type": "assistant", "message": "I will read the diff of the PR." },
+  { "type": "tool_use", "tool": "Bash", "input": { "command": "gh pr diff 1" } },
+  { "type": "tool_result", "output": "+hello" },
+  { "type": "assistant", "message": "Posted the review with 3 findings.\n\n```json\n{\"reviewUrl\": \"https://github.com/o/demo/pull/1#pullrequestreview-1\", \"findings\": [{\"path\": \"hello.txt\", \"line\": 1, \"severity\": \"Must fix\", \"comment\": \"Greeting is misspelled {sic}.\"}, {\"path\": \"hello.txt\", \"line\": 2, \"severity\": \"Should fix\", \"comment\": \"Trailing newline missing.\"}, {\"path\": \"README.md\", \"line\": 1, \"severity\": \"Nice to have\", \"comment\": \"Mention hello.txt.\"}]}\n```" },
+  { "type": "result", "cost": 0.02, "tokens": 2000, "sessionId": "44444444-4444-4444-8444-444444444444" }
+]

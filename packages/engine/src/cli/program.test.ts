@@ -32,7 +32,13 @@ describe('factory CLI', () => {
   it('adds a project', async () => {
     expect(await addProject()).toBe('Project 1 pet-diary added');
     const [row] = (await db.execute(sql`SELECT * FROM projects`)).rows;
-    expect(row).toMatchObject({ github_repo: 'alexnrod/pet-diary', default_branch: 'main', check_commands: ['npm test', 'npm run lint'] });
+    expect(row).toMatchObject({ github_repo: 'alexnrod/pet-diary', default_branch: 'main', check_commands: ['npm test', 'npm run lint'], max_review_rounds: 3 });
+  });
+
+  it('adds a project with its review round limit', async () => {
+    await factory('project', 'add', '--name', 'p', '--clone-path', '/tmp/p', '--repo', 'o/p', '--max-review-rounds', '5');
+    const [row] = (await db.execute(sql`SELECT max_review_rounds FROM projects`)).rows;
+    expect(row).toEqual({ max_review_rounds: 5 });
   });
 
   it('adds a task in backlog', async () => {

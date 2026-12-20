@@ -28,6 +28,7 @@ export const taskPriority = pgEnum('task_priority', ['high', 'medium', 'low']);
 export const runStage = pgEnum('run_stage', ['planning', 'implementing', 'verifying', 'reviewing']);
 export const runStatus = pgEnum('run_status', ['running', 'succeeded', 'failed']);
 export const approvalDecision = pgEnum('approval_decision', ['approve', 'reject']);
+export const reviewJudgment = pgEnum('review_judgment', ['real_issue', 'false_positive', 'intended']);
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -38,6 +39,7 @@ export const projects = pgTable('projects', {
   githubRepo: text('github_repo').notNull(),
   defaultBranch: text('default_branch').notNull().default('main'),
   checkCommands: jsonb('check_commands').$type<string[]>().notNull().default([]),
+  maxReviewRounds: integer('max_review_rounds').notNull().default(3),
 });
 
 export const tasks = pgTable('tasks', {
@@ -89,5 +91,34 @@ export const approvals = pgTable('approvals', {
   taskId: integer('task_id').notNull().references(() => tasks.id),
   decision: approvalDecision('decision').notNull(),
   comment: text('comment'),
+  createdAt: createdAt(),
+});
+
+export interface Finding {
+  path: string;
+  line: number;
+  severity: string;
+  comment: string;
+}
+
+// One reviewer run on the PR; a round without findings ends the review stage.
+export const reviewRounds = pgTable('review_rounds', {
+  id: serial('id').primaryKey(),
+  taskId: integer('task_id').notNull().references(() => tasks.id),
+  runId: integer('run_id').notNull().references(() => runs.id),
+  round: integer('round').notNull(),
+  reviewUrl: text('review_url'),
+  findings: jsonb('findings').$type<Finding[]>().notNull(),
+  createdAt: createdAt(),
+});
+
+// The fix run's judgment of one review thread; rejected ones go to the next reviewer.
+export const reviewDecisions = pgTable('review_decisions', {
+  id: serial('id').primaryKey(),
+  taskId: integer('task_id').notNull().references(() => tasks.id),
+  round: integer('round').notNull(),
+  finding: text('finding').notNull(),
+  judgment: reviewJudgment('judgment').notNull(),
+  reason: text('reason').notNull(),
   createdAt: createdAt(),
 });

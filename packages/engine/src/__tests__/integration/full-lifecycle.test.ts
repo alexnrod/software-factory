@@ -18,6 +18,7 @@ import { FakeAgentDriver } from '../../runner/fake-agent-driver.js';
 import { FakeGitHost } from '../../runner/fake-git-host.js';
 import { createPlanningStage } from '../../runner/planning-stage.js';
 import { createPRManager } from '../../runner/pr-manager.js';
+import { createReviewStage } from '../../runner/review-stage.js';
 import { createTaskRunner } from '../../runner/task-runner.js';
 import { createVerifyLoop } from '../../runner/verify-loop.js';
 import { createWorktreeManager } from '../../runner/worktree-manager.js';
@@ -122,11 +123,11 @@ async function implement(checkCommands: string[]) {
 const verifyLoop = (file = 'fixed.txt') =>
   createVerifyLoop(db, { agent: new CommittingDriver(fixture('success'), file), ...limits });
 
-/** reviewing → PR opened → review. */
+/** reviewing → PR opened → review rounds (one with findings, then a clean one) → review. */
 async function openPR(task: Task, project: Project) {
-  // shortcut: the review stage (task 27) moves reviewing → review; until then the test does it after the PR.
   const pr = await createPRManager(host, worktrees).open(task, project); // the fake returns the object it keeps in `prs`
-  await tasks.updateStatus(task.id, 'review');
+  const agent = new FakeAgentDriver(['review-findings', 'review-fix', 'review-clean'].map(fixture));
+  expect(await createReviewStage(db, { agent, gitHost: host, worktrees, ...limits }).review(task, project, pr)).toBe(true);
   return pr;
 }
 
@@ -142,7 +143,8 @@ describe('Full task lifecycle', () => {
     expect(await tasks.findById(task.id)).toMatchObject({ status: 'reviewing', attemptCount: 1 });
 
     const pr = await openPR(task, project);
-    expect(host.calls.map((c) => c.method)).toEqual(['push', 'createPR']);
+    expect(host.calls.map((c) => c.method)).toEqual(['push', 'createPR', 'push']);
+    expect(await statusOf(task)).toBe('review');
     expect(pr).toMatchObject({ branch: worktrees.branchName(task), state: 'open' });
     expect(host.calls[1]?.args[0]).toMatchObject({ owner: 'o', repo: 'demo', base: 'main', body: 'Implements factory task #1.\n\nAdd hello.txt.' });
 
@@ -156,6 +158,9 @@ describe('Full task lifecycle', () => {
     expect(await runs.listByTask(task.id)).toMatchObject([
       { stage: 'planning', status: 'succeeded', cost: 0.0123, tokens: 1500 },
       { stage: 'implementing', status: 'succeeded', cost: 0.0412, tokens: 5310 },
+      { stage: 'reviewing', status: 'succeeded' },
+      { stage: 'reviewing', status: 'succeeded' },
+      { stage: 'reviewing', status: 'succeeded' },
     ]);
     expect(await approvals.listByTask(task.id)).toMatchObject([{ decision: 'approve', comment: 'go' }]);
   });

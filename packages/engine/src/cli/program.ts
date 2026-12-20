@@ -31,13 +31,15 @@ export function createProgram(db: Db, log: (text: string) => void): Command {
     .requiredOption('--repo <owner/repo>', 'GitHub repository')
     .option('--branch <branch>', 'Default branch', 'main')
     .option('--check <commands...>', 'Check commands, run in order')
-    .action(async (o: { name: string; clonePath: string; repo: string; branch: string; check?: string[] }) => {
+    .option('--max-review-rounds <n>', 'Review rounds per PR', id, 3)
+    .action(async (o: { name: string; clonePath: string; repo: string; branch: string; check?: string[]; maxReviewRounds: number }) => {
       const created = await projects.create({
         name: o.name,
         clonePath: o.clonePath,
         githubRepo: o.repo,
         defaultBranch: o.branch,
         checkCommands: o.check ?? [],
+        maxReviewRounds: o.maxReviewRounds,
       });
       log(`Project ${String(created.id)} ${created.name} added`);
     });

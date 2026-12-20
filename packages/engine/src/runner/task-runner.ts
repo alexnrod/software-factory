@@ -68,18 +68,21 @@ export function createTaskRunner(db: Db, { agent, worktrees, turnLimit, timeoutM
 /**
  * Stores every event of an agent stream on the run and returns the run's result. An error event fails
  * the run; a stream without a result event fails it too. Thrown errors (e.g. a timeout) propagate.
+ * `message` is the agent's last assistant message, where stages read the agent's JSON output.
  */
 export async function recordEvents(
   runs: ReturnType<typeof createRunRepository>,
   runId: number,
   events: AsyncGenerator<RunEvent>,
-): Promise<{ result: RunResult; sessionId?: string }> {
+): Promise<{ result: RunResult; sessionId?: string; message: string }> {
   let result = failed('agent ended without a result event');
   let sessionId: string | undefined;
+  let message = '';
   let error: string | undefined;
   let sequence = 0;
   for await (const event of events) {
     await runs.appendEvent({ runId, sequence: sequence++, eventType: event.type, payload: event });
+    if (event.type === 'assistant') message = event.message;
     if (event.type === 'error') error ??= event.message;
     if (event.type === 'result') {
       result = { status: 'succeeded', cost: event.cost, tokens: event.tokens, exitReason: null };
@@ -87,7 +90,7 @@ export async function recordEvents(
     }
   }
   if (error !== undefined) result = { ...result, status: 'failed', exitReason: error };
-  return { result, sessionId };
+  return { result, sessionId, message };
 }
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));

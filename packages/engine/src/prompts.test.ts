@@ -17,7 +17,7 @@ describe('renderPrompt', () => {
     ['planning', 'ponytail', { title: 't', description: 'd' }],
     ['verify-fix', 'ponytail', { check: 'c', output: 'o', attempt: 2, maxAttempts: 3 }],
     ['review', 'ponytail-review', { round: 1, pr: 'u', title: 't', description: 'd', decisions: 'None' }],
-    ['review-fix', 'ponytail', { round: 1, findings: 'f' }],
+    ['review-fix', 'ponytail', { round: 1, pr: 'u', findings: 'f' }],
   ] as const)('renders %s with the %s skill', (name, skill, vars) => {
     const prompt = renderPrompt(name, vars);
     expect(prompt).toContain(`Apply the \`${skill}\` skill`);
