@@ -1,0 +1,116 @@
+# Plan
+
+Updated 20-12-2026.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Language | TypeScript |
+| Database | Postgres only |
+| Hosting | Engine and runner on the laptop, laptop always on |
+| Client | Installable web app on the phone |
+| Agent | Claude Code with the Claude subscription (`claude setup-token`) |
+| First project | `alexnrod/pet-diary` |
+| Steering | Approvals and PR review; no conversation with an agent mid-run |
+| Worktrees | ai-fleet seat model (`~/development/git/ai-fleet/git-worktree-concept.md`) |
+
+SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It covers the same flow but needs Postgres, RabbitMQ, a Go server, a Fleet Manager and Docker runners, and its factory feature is experimental. We reuse its ideas: stages per task, a verify loop that returns failures to the agent, the work-order lifecycle and a factory YAML per project.
+
+## Connectivity
+
+| From | To | For |
+|---|---|---|
+| Phone | Engine API and UI on the laptop, HTTPS | Backlog, runs, approvals |
+| Engine, runner | Postgres | State and job queue |
+| Runner | GitHub | git push, PRs, check results |
+| Runner | Anthropic API | Claude Code |
+
+## Components
+
+| Component | Role |
+|---|---|
+| Postgres | Backlog, task states, runs, run events, approvals, job table |
+| API server (Fastify) | REST for tasks, runs and approvals; Server-Sent Events fed by `LISTEN/NOTIFY` |
+| Job queue (`pg-boss`) | Claims jobs with `FOR UPDATE SKIP LOCKED`, retries, concurrency limit |
+| Runner | Worktree per task, Claude Code through the Agent SDK, verify loop, PR |
+| Phone client (React, Vite) | Board, task detail, live run log, approve/reject/retry, new task, push notifications |
+| launchd agent | Starts the engine at login, restarts it on crash |
+| Backup | Nightly `pg_dump` |
+
+## Runner
+
+1. Claim the next job; heartbeat while it runs.
+2. Create the worktree `ai-fleet/sheriff/<repo>` on branch `factory/<task-id>-<slug>`.
+3. Run Claude Code with the task prompt, an allowed-tools list, a turn limit and a time limit; login through `CLAUDE_CODE_OAUTH_TOKEN`.
+4. Store every stream event in `run_events`; record cost and tokens per run.
+5. Run the project's checks; on failure, send the output to the same session, at most 3 attempts.
+6. Commit, push, open the PR with `gh`, move the task to `review`, remove the worktree after merge or close.
+
+## pet-diary
+
+- Local checks: `npm run typecheck`, `npm run lint`, `npm test`.
+- PR checks: GitHub Actions `android-build.yml` and `android-apk.yml`.
+- The agent never runs Jest; the runner runs it in the verify step. pet-diary's CLAUDE.md gets a line that allows this.
+- Agents follow the repo's own rules: `CONTEXT.md` terms, ADRs in `docs/adr/`, Expo v58 docs, docs updated with the change.
+- The backlog today is `docs/backlog.html` plus the Now/Later choices on its artifact page. The "Now" items are imported into the factory.
+
+## Phases
+
+### Phase 0: skeleton
+
+- TypeScript, pnpm, Fastify, Drizzle, `pg-boss`; Postgres through Homebrew or Docker.
+- Tables: `projects`, `tasks`, `runs`, `run_events`, `approvals`.
+- Task states: `backlog → ready → implementing → verifying → review → done`, plus `failed` and `rejected`.
+- Done when a CLI creates a task and lists the backlog.
+
+### Phase 1: runner
+
+- One job at a time.
+- Steps 1–4 of the runner.
+- Done when a hand-written pet-diary task ends as a commit on its branch and the session is stored in Postgres.
+
+### Phase 2: verify loop and PR
+
+- Steps 5–6 of the runner.
+- Watch the GitHub Actions checks on the PR; one fix attempt per failed check.
+- Merged PR → `done`; closed PR → `rejected`.
+- Done when a pet-diary task ends as a green PR without manual input.
+
+### Phase 3: planning stage
+
+- A planning run writes a plan and a readiness assessment, stored on the task.
+- Approve the plan, or edit the task and plan again. Only approved tasks reach implementing.
+- Done when no implementation run starts without an approval.
+
+### Phase 4: API and phone client
+
+- REST and Server-Sent Events.
+- Board, task detail with plan, run log, PR link and cost; approve, reject, retry; new task.
+- Push notifications for "plan ready", "PR ready" and "failed".
+- Done when a task goes from creation to an open PR using only the phone.
+
+### Phase 5: always-on operation
+
+- launchd agent, sleep disabled, nightly `pg_dump`.
+- Watchdog marks runs without a heartbeat as failed.
+- Done when the factory comes back after a reboot with no task stuck in a running state.
+
+### Phase 6: pet-diary onboarding
+
+- Import the "Now" backlog items.
+- Add the factory line to pet-diary's CLAUDE.md.
+- Add `factory.yaml` to pet-diary with its checks and stages.
+
+## Later
+
+- Second implementer seat "Shadow" for parallel tasks.
+- Review seat "Tsar" that reviews a PR before Alex does.
+- Runner on jarvis or a dedicated VM.
+- More projects.
+- Visual checks of the Expo app through a web build or an emulator.
+
+## Open questions
+
+- Repo name and GitHub visibility.
+- Whether `docs/backlog.html` in pet-diary stays after the import.
