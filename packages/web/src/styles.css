@@ -246,6 +246,9 @@ a.chip:hover { border-color: currentColor; }
 .md code { background: var(--c-sunken); padding: 1px 4px; border-radius: var(--r-sm); }
 .md pre { background: var(--c-sunken); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); overflow: auto; }
 .md pre code { background: none; padding: 0; }
+/* Plan and description are plain text until a Markdown renderer is needed. */
+.md.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.d-acts .err { align-self: center; color: var(--c-bad); font-size: var(--fs-sm); }
 .note { padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-3); font-size: var(--fs-sm); border: 1px solid var(--c-border); border-radius: var(--r-lg); background: var(--c-bg); }
 .note[data-tone="you"] { background: var(--c-you-soft); border-color: transparent; }
 .note[data-tone="run"] { background: var(--c-run-soft); border-color: transparent; }

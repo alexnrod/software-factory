@@ -80,6 +80,7 @@ it("groups tasks into the six columns with counts, sorted by state then priority
 
 it("links cards to the board drawer and closes it from the scrim and the close link", async () => {
   location.hash = "#/board/4";
+  api["/api/tasks/4"] = { ...(api["/api/tasks"] as object[])[3], description: "", plan: null, readinessReasons: [], cost: 0, tokens: 0, runs: 0, agentSeconds: 0 };
   const { container } = render(<Overview route={{ view: "board", id: 4 }} />);
   const link = await screen.findByRole("link", { name: "T-4verify" });
   expect(link.getAttribute("href")).toBe("#/board/4");

@@ -1,25 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { subscribe } from "../live";
 import { getJson } from "./Board";
-import "./TaskDetail.css";
-import { TaskActions } from "./TaskActions";
+import { DecisionBar, HeadActions } from "./TaskActions";
+import { Chip, clock, Icon, Line, Prio, prNumber, rel, Since, mmss, type ListTask } from "./TaskCard";
 
-interface Task {
-  id: number;
-  title: string;
+interface Task extends ListTask {
   description: string;
-  status: string;
-  priority: string;
   plan: string | null;
-  readinessStatus: "ready" | "needs_info" | null;
   readinessReasons: string[];
-  prUrl: string | null;
+  cost: number;
+  tokens: number;
+  runs: number;
+  agentSeconds: number;
 }
 
 interface Run {
   id: number;
   stage: string;
   status: string;
+  startedAt: string;
+  finishedAt: string | null;
   cost: number | null;
   tokens: number | null;
   exitReason: string | null;
@@ -27,30 +27,73 @@ interface Run {
 
 interface Approval {
   id: number;
-  decision: string;
+  decision: "approve" | "reject";
   comment: string | null;
   createdAt: string;
+}
+
+interface Round {
+  round: number;
+  reviewUrl: string;
+  findings: { path: string; line: number; severity: string; comment: string; resolution: "fixed" | "rejected" | "open" }[];
+  decisions: { finding: string; judgment: string; reason: string }[];
 }
 
 // The payload is the engine's RunEvent.
 interface RunEvent {
   id: number;
   eventType: string;
+  timestamp: string;
   payload: { message?: string; tool?: string; input?: unknown; output?: string; cost?: number; tokens?: number };
 }
 
-const usd = (cost: number | null) => (cost === null ? "–" : `$${cost.toFixed(2)}`);
-const clip = (text: string) => (text.length > 500 ? `${text.slice(0, 500)}…` : text);
+const STAGE_LABEL: Record<string, string> = { planning: "Planning", implementing: "Implementing", verifying: "Verifying", reviewing: "Reviewing" };
+const RUN_STATUS: Record<string, string> = { running: "Running", succeeded: "Succeeded", failed: "Failed" };
+const SEV: Record<string, string> = { must: "Must fix", should: "Should fix", nice: "Nice to have" };
+const RESOLUTION = { fixed: "Fixed", rejected: "Declined by agent", open: "Open" };
 
-function describeEvent({ eventType, payload: p }: RunEvent): string {
-  if (eventType === "tool_use") return `${p.tool ?? ""} ${clip(JSON.stringify(p.input))}`;
-  if (eventType === "tool_result") return clip(p.output ?? "");
-  if (eventType === "result") return `${usd(p.cost ?? null)}, ${String(p.tokens)} tokens`;
-  return p.message ?? "";
+const usd = (n: number) => `$${n.toFixed(2)}`;
+const tok = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : String(n));
+const dur = (s: number) => (s >= 60 ? `${String(Math.floor(s / 60))} min ${String(Math.floor(s % 60))} s` : `${String(Math.floor(s))} s`);
+const clip = (text: string) => (text.length > 500 ? `${text.slice(0, 500)}…` : text);
+const When = ({ iso }: { iso: string }) => (
+  <time dateTime={iso} title={new Date(iso).toLocaleString()}>
+    {rel(iso)}
+  </time>
+);
+
+function Event({ e, start }: { e: RunEvent; start: string }) {
+  const p = e.payload;
+  const at = <time>{mmss(Math.max(0, Date.parse(e.timestamp) - Date.parse(start)) / 1000)}</time>;
+  if (e.eventType === "tool_use")
+    return (
+      <li className="ev">
+        {at}
+        <span className="ev-tag">{p.tool}</span>
+        <code className="ev-in">{clip(typeof p.input === "string" ? p.input : JSON.stringify(p.input))}</code>
+      </li>
+    );
+  if (e.eventType === "tool_result")
+    return (
+      <li className="ev">
+        {at}
+        <span className="ev-tag">Output</span>
+        <pre className="ev-out">{clip(p.output ?? "")}</pre>
+      </li>
+    );
+  const [tag, text] =
+    e.eventType === "result" ? ["Result", `${usd(p.cost ?? 0)}, ${tok(p.tokens ?? 0)} tokens`] : e.eventType === "error" ? ["Error", p.message] : ["Agent", p.message];
+  return (
+    <li className="ev" data-ok={e.eventType === "error" ? "false" : undefined}>
+      {at}
+      <span className="ev-tag">{tag}</span>
+      <div className="ev-say">{text}</div>
+    </li>
+  );
 }
 
 /** A run's event log that keeps the latest line in view until the owner scrolls up. */
-function Log({ count, children }: { count: number; children: ReactNode }) {
+function Log({ count, label, children }: { count: number; label: string; children: ReactNode }) {
   const ref = useRef<HTMLOListElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -61,6 +104,8 @@ function Log({ count, children }: { count: number; children: ReactNode }) {
     <ol
       className="log"
       ref={ref}
+      tabIndex={0}
+      aria-label={label}
       onScroll={(e) => {
         const log = e.currentTarget;
         follow.current = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
@@ -71,11 +116,104 @@ function Log({ count, children }: { count: number; children: ReactNode }) {
   );
 }
 
-export function TaskDetail({ taskId }: { taskId: number }) {
+function RunItem({ run, events, open, toggle }: { run: Run; events: RunEvent[]; open: boolean; toggle: () => void }) {
+  const live = run.status === "running";
+  const body = `body-${String(run.id)}`;
+  const label = `Event log, ${STAGE_LABEL[run.stage] ?? run.stage} run ${String(run.id)}`;
+  return (
+    <li className="run" data-status={run.status} data-stage={run.stage}>
+      <span className="run-dot" aria-hidden="true"></span>
+      <button className="run-head" type="button" aria-expanded={open} aria-controls={body} onClick={toggle}>
+        <span className="run-name">
+          {STAGE_LABEL[run.stage] ?? run.stage} <span className="run-status">{RUN_STATUS[run.status] ?? run.status}</span>
+        </span>
+        <span className="run-meta">
+          <span>{clock(run.startedAt)}</span>
+          <span>{run.finishedAt ? dur((Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 1000) : <Since since={run.startedAt} />}</span>
+          <span>{tok(run.tokens ?? 0)} tokens</span>
+          <span>{usd(run.cost ?? 0)}</span>
+        </span>
+        <Icon>
+          <path d="M6 4l4 4-4 4" />
+        </Icon>
+      </button>
+      {open && (
+        <div className="run-body" id={body}>
+          <Log count={events.length} label={label}>
+            {events.map((e) => (
+              <Event key={e.id} e={e} start={run.startedAt} />
+            ))}
+          </Log>
+          <div className="log-foot">
+            {live ? (
+              <>
+                <span className="live">
+                  <span className="glyph" style={{ animation: "pulse 1.6s ease-in-out infinite" }}></span>Streaming, following the latest line
+                </span>
+                <span className="paused">Stream paused. Lines will catch up when the connection is back.</span>
+              </>
+            ) : (
+              <>
+                <span>Run {run.id}</span>
+                {run.exitReason && <span>Exit: {run.exitReason}</span>}
+                {run.finishedAt && <span>ended {clock(run.finishedAt)}</span>}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function RoundItem({ r }: { r: Round }) {
+  const sevs = [...new Set([...Object.keys(SEV), ...r.findings.map((f) => f.severity)])]
+    .map((s) => [s, r.findings.filter((f) => f.severity === s)] as const)
+    .filter(([, fs]) => fs.length > 0);
+  const declined = r.decisions.filter((d) => d.judgment !== "real_issue");
+  return (
+    <li>
+      <div className="row-head">
+        <b>Round {r.round}</b>
+        <span>{sevs.length ? sevs.map(([s, fs]) => `${String(fs.length)} ${(SEV[s] ?? s).toLowerCase()}`).join(", ") : "No findings"}</span>
+        <a href={r.reviewUrl} target="_blank" rel="noopener" style={{ marginLeft: "auto" }}>
+          Review on GitHub
+        </a>
+      </div>
+      {sevs.map(([s, fs]) => (
+        <div className="sev" data-sev={s} key={s}>
+          <h4>{SEV[s] ?? s}</h4>
+          <ul>
+            {fs.map((f, i) => (
+              <li key={i}>
+                <span>{f.comment}</span>
+                <span className="tag">{RESOLUTION[f.resolution]}</span>
+                <span className="mono">
+                  {f.path}:{f.line}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {declined.map((d, i) => (
+        <div className="decision" key={i}>
+          <b>Decision: finding declined.</b> {d.finding}
+          <br />
+          <span className="muted">Agent&apos;s reason:</span> {d.reason}
+        </div>
+      ))}
+    </li>
+  );
+}
+
+export function TaskDetail({ taskId, back, projects, epics }: { taskId: number; back: "#/" | "#/board"; projects: Map<number, string>; epics: Map<number, string> }) {
   const [task, setTask] = useState<Task | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [rounds, setRounds] = useState<Round[]>([]);
   const [events, setEvents] = useState<Record<number, RunEvent[]>>({});
+  const [toggled, setToggled] = useState<Record<number, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -97,13 +235,14 @@ export function TaskDetail({ taskId }: { taskId: number }) {
       });
     const load = () => {
       const seq = ++latest;
-      Promise.all([getJson<Task>(base), getJson<Run[]>(`${base}/runs`), getJson<Approval[]>(`${base}/approvals`)])
-        .then(([t, r, a]) => {
+      Promise.all([getJson<Task>(base), getJson<Run[]>(`${base}/runs`), getJson<Approval[]>(`${base}/approvals`), getJson<Round[]>(`${base}/review-rounds`)])
+        .then(([t, r, a, rr]) => {
           if (closed || seq !== latest) return;
           runIds = new Set(r.map((run) => run.id));
           setTask(t);
           setRuns(r);
           setApprovals(a);
+          setRounds(rr);
           setError(null);
           return Promise.all(r.map((run) => loadEvents(run.id)));
         })
@@ -126,72 +265,190 @@ export function TaskDetail({ taskId }: { taskId: number }) {
     };
   }, [taskId]);
 
-  const total = runs.reduce((sum, run) => sum + (run.cost ?? 0), 0);
+  const backLink = (
+    <a className={back === "#/board" ? "btn btn-quiet" : "btn btn-quiet only-narrow"} href={back}>
+      {back === "#/board" ? "Close" : "Overview"}
+    </a>
+  );
+  if (!task)
+    return (
+      <>
+        <div className="d-top">{backLink}</div>
+        {error && (
+          <div className="empty" role="alert">
+            <strong>This task could not be loaded</strong>
+            {error}
+          </div>
+        )}
+      </>
+    );
 
+  const last = runs.at(-1);
+  const pr = prNumber(task.prUrl);
+  const s = task.status;
   return (
-    <main className="detail">
-      <a href="#/">← Board</a>
-      {error && <p role="alert">{error}</p>}
-      {task && (
-        <>
+    <>
+      <header className="d-head">
+        <div className="d-top">
+          {backLink}
+          <span className="mono">T-{task.id}</span>
+          <span>{projects.get(task.projectId)}</span>
+          {task.epicId !== null && (
+            <a className="etag" href={`#/epics/${String(task.epicId)}`}>
+              <span>{epics.get(task.epicId) ?? `E-${String(task.epicId)}`}</span>
+            </a>
+          )}
+        </div>
+        <div className="d-title">
           <h1>{task.title}</h1>
-          <p className="meta">
-            {task.status} · {task.priority} · {usd(total)}
-          </p>
-          <TaskActions taskId={task.id} status={task.status} />
+          <div className="d-acts">
+            <HeadActions taskId={task.id} status={s} prUrl={task.prUrl} />
+          </div>
+        </div>
+        <div className="d-meta">
+          <Chip status={s} />
+          <Prio p={task.priority} />
+          {task.attemptCount > 0 && <span>Attempt {task.attemptCount}</span>}
           {task.prUrl && (
-            <p>
-              <a href={task.prUrl}>Pull request</a>
-            </p>
+            <a className="chip" data-tone="idle" href={task.prUrl} target="_blank" rel="noopener">
+              {pr ? `#${pr}` : "Pull request"}
+            </a>
           )}
-          <h2>Description</h2>
-          <pre className="text">{task.description || "None"}</pre>
-          {task.plan && (
-            <section aria-label="Plan">
-              <h2>Plan</h2>
-              {task.readinessStatus && <p className="meta">Readiness: {task.readinessStatus}</p>}
-              {task.readinessReasons.length > 0 && (
-                <ul>
-                  {task.readinessReasons.map((reason, i) => (
-                    <li key={i}>{reason}</li>
-                  ))}
-                </ul>
-              )}
-              <pre className="text">{task.plan}</pre>
-            </section>
-          )}
-          {approvals.length > 0 && (
-            <section aria-label="Approvals">
-              <h2>Approvals</h2>
-              <ul>
+          <span>
+            Created <When iso={task.createdAt} />
+          </span>
+          <span>
+            Updated <When iso={task.updatedAt} />
+          </span>
+        </div>
+        <Line status={s} failedStage={last?.stage} />
+      </header>
+      {error && (
+        <p className="note" data-tone="bad" role="alert">
+          {error}
+        </p>
+      )}
+      {s === "failed" && (
+        <section className="sec" aria-label="Failure">
+          <div className="note" data-tone="bad" style={{ margin: 0 }}>
+            <strong>The factory stopped working on this task.</strong>
+            {last?.exitReason ? <pre className="out">{last.exitReason}</pre> : "The run ended without a reason."}
+          </div>
+        </section>
+      )}
+      {s === "review" && (
+        <section className="sec" aria-label="Next step">
+          <div className="note" data-tone="you" style={{ margin: 0 }}>
+            <strong>Agent review is finished. The pull request is yours to merge or close.</strong>Merging on GitHub moves this task to Done.
+          </div>
+        </section>
+      )}
+      <div className="d-cols">
+        <div>
+          <section className="sec" aria-label="Description">
+            <h2>Description</h2>
+            <div className="md text">{task.description || <span className="muted">No description.</span>}</div>
+          </section>
+          <section className="sec" aria-label="Plan">
+            <h2>Plan</h2>
+            {task.plan ? (
+              <>
+                {task.readinessStatus && (
+                  <div className="note" data-tone={task.readinessStatus === "ready" ? "run" : "you"}>
+                    <strong>{task.readinessStatus === "ready" ? "Agent's assessment: ready to implement" : "Agent's assessment: needs more information"}</strong>
+                    <ul>
+                      {task.readinessReasons.map((reason, i) => (
+                        <li key={i}>{reason}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="md text">{task.plan}</div>
+              </>
+            ) : (
+              <p className="muted">
+                {s === "planning" ? "The planning run is writing the plan. It appears here when the run ends." : "No plan yet. Start planning and an agent writes one for your approval."}
+              </p>
+            )}
+          </section>
+          <section className="sec" aria-label="Approvals">
+            <h2>Approvals</h2>
+            {approvals.length ? (
+              <ul className="rows">
                 {approvals.map((a) => (
                   <li key={a.id}>
-                    {a.decision} · {new Date(a.createdAt).toLocaleString()}
-                    {a.comment && `: ${a.comment}`}
+                    <div className="row-head">
+                      <b>{a.decision === "approve" ? "Approved" : "Rejected"}</b>
+                      <When iso={a.createdAt} />
+                    </div>
+                    {a.comment ? <p className="quote">{a.comment}</p> : <p className="quote muted">No comment</p>}
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-          <h2>Runs</h2>
-          {runs.length === 0 && <p className="meta">None</p>}
-          {runs.map((run) => (
-            <details key={run.id} open={run.status === "running"} aria-label={`Run ${String(run.id)}`}>
-              <summary>
-                {run.stage} · {run.status} · {usd(run.cost)} · {run.tokens ?? "–"} tokens
-              </summary>
-              {run.exitReason && <p className="error">{run.exitReason}</p>}
-              <Log count={events[run.id]?.length ?? 0}>
-                {(events[run.id] ?? []).map((e) => (
-                  <li key={e.id}>
-                    <strong>{e.eventType}</strong> {describeEvent(e)}
-                  </li>
+            ) : (
+              <p className="muted">{s === "awaiting_approval" ? "Waiting for your decision. No code is written before you approve." : "No decisions yet."}</p>
+            )}
+          </section>
+          <section className="sec" aria-label="Review rounds">
+            <h2>Review rounds</h2>
+            {rounds.length ? (
+              <ul className="rows">
+                {rounds.map((r) => (
+                  <RoundItem key={r.round} r={r} />
                 ))}
-              </Log>
-            </details>
-          ))}
-        </>
-      )}
-    </main>
+              </ul>
+            ) : (
+              <p className="muted">No review yet. A second agent reviews the pull request after the checks pass.</p>
+            )}
+          </section>
+        </div>
+        <div>
+          <section className="sec" aria-label="Runs">
+            <h2>
+              Runs<span className="sec-x">{runs.length ? "Select a run to see its log" : ""}</span>
+            </h2>
+            {runs.length ? (
+              <ol className="runs">
+                {runs.map((run) => (
+                  <RunItem
+                    key={run.id}
+                    run={run}
+                    events={events[run.id] ?? []}
+                    open={toggled[run.id] ?? run.status === "running"}
+                    toggle={() => {
+                      setToggled((t) => ({ ...t, [run.id]: !(t[run.id] ?? run.status === "running") }));
+                    }}
+                  />
+                ))}
+              </ol>
+            ) : (
+              <p className="muted">No runs yet.</p>
+            )}
+          </section>
+          <section className="sec" aria-label="Cost and tokens">
+            <h2>Cost and tokens</h2>
+            <dl className="totals">
+              <div>
+                <dt>Cost</dt>
+                <dd>{usd(task.cost)}</dd>
+              </div>
+              <div>
+                <dt>Tokens</dt>
+                <dd>{tok(task.tokens)}</dd>
+              </div>
+              <div>
+                <dt>Runs</dt>
+                <dd>{task.runs}</dd>
+              </div>
+              <div>
+                <dt>Agent time</dt>
+                <dd>{Math.round(task.agentSeconds / 60)} min</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+      </div>
+      {s === "awaiting_approval" && <DecisionBar taskId={task.id} />}
+    </>
   );
 }

@@ -148,15 +148,7 @@ export function Overview({ route }: { route: Route }) {
         <Board tasks={tasks} card={card} />
         <div className="scrim" aria-hidden="true" onClick={() => (location.hash = "#/board")}></div>
         <article className="pane detail" aria-label="Task detail">
-          {selected !== null && (
-            <>
-              {/* shortcut: a bare close link above the pre-design detail, task 39 moves it into the detail header */}
-              <a className="btn btn-quiet" href="#/board">
-                Close
-              </a>
-              <TaskDetail key={selected} taskId={selected} />
-            </>
-          )}
+          {selected !== null && <TaskDetail key={selected} taskId={selected} back="#/board" projects={projects} epics={epics} />}
         </article>
       </main>
     );
@@ -199,9 +191,8 @@ export function Overview({ route }: { route: Route }) {
           </span>
         </p>
       </section>
-      {/* shortcut: the pre-design task detail, task 39 replaces it */}
       <article className="pane detail" aria-label="Task detail">
-        {selected !== null && <TaskDetail key={selected} taskId={selected} />}
+        {selected !== null && <TaskDetail key={selected} taskId={selected} back="#/" projects={projects} epics={epics} />}
       </article>
     </main>
   );

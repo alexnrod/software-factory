@@ -470,3 +470,14 @@
 - Test in server.test.ts: zeros with no runs, a finished run and a running run with null cost and tokens.
 - Gate: typecheck, lint and test exit 0 (201 tests). docs/plan.md unchanged.
 - Review: no findings. None rejected.
+
+## Iteration 12, task 39 (done)
+
+- `TaskDetail.tsx` rebuilt per the design. Header: back link (Close on the board, Overview on narrow overview screens), T-id, project, epic tag, title, header action, state chip, priority, attempt, PR chip, created and updated times, stage bar. Then a failure callout (last run's exit reason) or a ready-to-merge note, then Description, Plan with the readiness box (ready → run tone, needs_info → you tone), Approvals, Review rounds (counts per severity, finding resolution tags, decision notes for declined findings), Runs (timeline, `aria-expanded` head, running runs open by default, log with time offset from run start, live/paused foot), Cost and tokens from the task describe, and the decision bar.
+- `TaskActions.tsx` now exports `HeadActions` (Open PR on GitHub, Retry task, Start planning) and `DecisionBar` (comment textarea that grows; approve sends the comment if any; reject without a comment shows the design's error and posts nothing). Both disable while offline.
+- `TaskCard.tsx`: `stations(status, failedStage)` shared by `Rail` and the new `Line`; exported `Icon`, `clock`, `rel`, `prNumber` and a ticking `Since`. `TaskDetail` takes `back`, `projects` and `epics` from `Overview`; the board drawer's shortcut Close link is gone. `TaskDetail.css` deleted; two lines added to styles.css (`.md.text` pre-wrap, `.d-acts .err`).
+- Deviations: no "Move back to backlog" for rejected (no API, and our rejected is a closed PR). No max attempts ("Attempt N" only), no CI checks chip, no branch name next to Review rounds: the API has none of them. Tool results show as their own "Output" log row, because our events keep tool_use and tool_result apart. No "Latest" button in the log foot.
+- Tests: TaskDetail.test (sections per state: review, awaiting_approval, failed, backlog; stage bar for each state; run expand/collapse; live log; follow; error and back link; routing), TaskActions.test (approve with and without comment, reject needs a comment, header action per state with API error, offline). Board and Overview fakes now include the describe fields and review rounds.
+- Gate: typecheck, lint and test exit 0 (205 tests). `npm run build --workspace=web` passes. docs/plan.md updated.
+- Learnings: Python `s.index('beforeEach')` hits the vitest import line first; anchor on `beforeEach(() =>`. A detail fake missing `cost` crashes the whole Overview tree in jsdom, so keep detail fakes complete.
+- Review: one Nice to have (redundant `key` on DecisionBar), fixed. None rejected.

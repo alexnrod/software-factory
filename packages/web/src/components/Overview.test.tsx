@@ -140,7 +140,8 @@ it("reloads on a task change and shows the empty states", async () => {
 
 it("marks the routed task selected, and on a wide screen selects the first task that needs you", async () => {
   api["/api/tasks"] = [task("backlog"), task("failed"), task("implementing")];
-  api["/api/tasks/2"] = { id: 2, title: "Failed task", description: "", status: "failed", priority: "medium", plan: null, readinessStatus: null, readinessReasons: [], prUrl: null };
+  api["/api/tasks/2"] = { ...task("failed", { id: 2, title: "Failed task" }), description: "", plan: null, readinessReasons: [], cost: 0, tokens: 0, runs: 0, agentSeconds: 0 };
+  api["/api/tasks/2/review-rounds"] = [];
   api["/api/tasks/2/runs"] = [];
   api["/api/tasks/2/approvals"] = [];
   api["/api/tasks/3/runs"] = [];

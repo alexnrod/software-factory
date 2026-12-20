@@ -43,17 +43,17 @@ const PRIO_ORDER = { high: 0, medium: 1, low: 2 };
 
 export const byPrio = (a: ListTask, b: ListTask) => PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority] || Date.parse(a.createdAt) - Date.parse(b.createdAt);
 export const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-function rel(iso: string): string {
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+export function rel(iso: string): string {
   const m = (Date.now() - Date.parse(iso)) / 60000;
   if (m < 1) return "just now";
   if (m < 60) return `${String(Math.floor(m))} min ago`;
   if (m < 1440) return `${String(Math.floor(m / 60))} h ago`;
   return `${String(Math.floor(m / 1440))} d ago`;
 }
-const prNumber = (url: string | null) => url?.match(/\/pull\/(\d+)/)?.[1];
+export const prNumber = (url: string | null) => url?.match(/\/pull\/(\d+)/)?.[1];
 
-const Icon = ({ children }: { children: ReactNode }) => (
+export const Icon = ({ children }: { children: ReactNode }) => (
   <svg className="i" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {children}
   </svg>
@@ -83,13 +83,18 @@ export function Prio({ p }: { p: ListTask["priority"] }) {
   );
 }
 
-export function Rail({ status }: { status: string }) {
+/** Each station's state: done, todo, or the current station's tone. A failed task stops at its last run's stage. */
+function stations(status: string, failedStage?: string): string[] {
   let idx = STATION_INDEX[status] ?? -1;
   let cur = STATES[status]?.tone ?? "idle";
-  // shortcut: a failed task shows Build as the failed station because the list has no runs, read the last run's stage once the list API returns it.
-  if (status === "failed") [idx, cur] = [2, "bad"];
+  if (status === "failed") [idx, cur] = [STATION_INDEX[failedStage ?? ""] ?? 2, "bad"];
   if (status === "rejected") [idx, cur] = [5, "bad"]; // rejected means the PR was closed
-  const st = STATIONS.map((_, i) => (i < idx ? "done" : i === idx ? cur : "todo"));
+  return STATIONS.map((_, i) => (i < idx ? "done" : i === idx ? cur : "todo"));
+}
+
+export function Rail({ status }: { status: string }) {
+  // shortcut: a failed task shows Build as the failed station because the list has no runs, read the last run's stage once the list API returns it.
+  const st = stations(status);
   const at = st.findIndex((s) => s !== "done" && s !== "todo");
   const label = status === "done" ? "All six stations passed" : at < 0 ? "Not started" : `Station ${String(at + 1)} of 6, ${STATIONS[at] ?? ""}`;
   return (
@@ -101,7 +106,25 @@ export function Rail({ status }: { status: string }) {
   );
 }
 
-function Elapsed({ since }: { since: string }) {
+const STATION_SR: Record<string, string> = { done: "passed", todo: "not reached", run: "agent working", you: "waiting for you", bad: "stopped here" };
+
+/** The labelled stage bar of the task detail. */
+export function Line({ status, failedStage }: { status: string; failedStage?: string }) {
+  const st = stations(status, failedStage);
+  return (
+    <ol className="line" aria-label="Progress on the line">
+      {STATIONS.map((name, i) => (
+        <li key={name} data-s={st[i]} data-st={STATION_KEY[i]}>
+          {name}
+          <span className="sr-only">, {STATION_SR[st[i] ?? "todo"]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Minutes and seconds since `since`, ticking every second. */
+export function Since({ since }: { since: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -111,10 +134,14 @@ function Elapsed({ since }: { since: string }) {
       clearInterval(timer);
     };
   }, []);
+  return mmss(Math.max(0, now - Date.parse(since)) / 1000);
+}
+
+function Elapsed({ since }: { since: string }) {
   return (
     <span className="clock" aria-label="Elapsed">
       <span className="glyph" style={{ animation: "pulse 1.6s ease-in-out infinite" }}></span>
-      {mmss(Math.max(0, now - Date.parse(since)) / 1000)}
+      <Since since={since} />
     </span>
   );
 }
