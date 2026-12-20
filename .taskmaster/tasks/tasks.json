@@ -124,14 +124,15 @@
         "id": "5",
         "title": "Implement task state machine",
         "description": "Create a pure TypeScript module that validates task state transitions according to the defined workflow, rejecting invalid transitions with descriptive errors.",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "4"
         ],
         "priority": "high",
         "details": "1. Create packages/engine/src/domain/task-state-machine.ts\n2. Define TaskStatus type matching the enum values (10 states total)\n3. Define valid transitions map\n4. Implement transition function that returns new state or throws on invalid transition\n5. Export helper functions: canTransition, getValidTransitions\n\nTask states (10 total): `backlog → planning → awaiting_approval → implementing → verifying → reviewing → review → done`, plus `failed` and `rejected`.\n\nValid transitions:\n- backlog → planning\n- planning → awaiting_approval, failed\n- awaiting_approval → implementing (requires approval), backlog (rejected)\n- implementing → verifying, failed\n- verifying → reviewing (checks pass), implementing (retry), failed (after 3 attempts)\n- reviewing → review (review rounds complete), implementing (fix attempt after review finding), failed\n- review → done (PR merged), rejected (PR closed), implementing (fix attempt after PR check failure)\n- Any state except done/rejected → failed\n\n```typescript\nimport type { TaskStatus } from '../db/schema.js';\n\nexport class InvalidTransitionError extends Error {\n  constructor(\n    public readonly current: TaskStatus,\n    public readonly next: TaskStatus,\n  ) {\n    super(`Invalid transition from '${current}' to '${next}'`);\n    this.name = 'InvalidTransitionError';\n  }\n}\n\nconst TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {\n  backlog: ['planning'],\n  planning: ['awaiting_approval', 'failed'],\n  awaiting_approval: ['implementing', 'backlog'],\n  implementing: ['verifying', 'failed'],\n  verifying: ['reviewing', 'implementing', 'failed'],\n  reviewing: ['review', 'implementing', 'failed'],\n  review: ['done', 'rejected', 'implementing'],\n  done: [],\n  failed: ['backlog'],\n  rejected: [],\n};\n\nexport function transition(current: TaskStatus, next: TaskStatus): TaskStatus {\n  if (!TRANSITIONS[current].includes(next)) {\n    throw new InvalidTransitionError(current, next);\n  }\n  return next;\n}\n\nexport function canTransition(current: TaskStatus, next: TaskStatus): boolean {\n  return TRANSITIONS[current].includes(next);\n}\n\nexport function getValidTransitions(current: TaskStatus): TaskStatus[] {\n  return [...TRANSITIONS[current]];\n}\n```\n\nNote: The 'reviewing' state represents the review rounds with ponytail-review (from task 27). After verification passes, the task moves to 'reviewing' where iterative code review rounds happen. Once all review rounds complete (no findings or max rounds reached), the task moves to 'review' where the PR awaits merge/close.\n\nWorkflow context:\n- verifying: Check commands (typecheck, lint, test) run after implementation\n- reviewing: Ponytail-review rounds with fix cycles (task 27)\n- review: PR is open, awaiting merge or close by PR watcher (task 15)",
         "testStrategy": "Unit tests covering:\n1. Every valid transition succeeds:\n   - backlog → planning\n   - planning → awaiting_approval\n   - planning → failed\n   - awaiting_approval → implementing\n   - awaiting_approval → backlog\n   - implementing → verifying\n   - implementing → failed\n   - verifying → reviewing\n   - verifying → implementing\n   - verifying → failed\n   - reviewing → review\n   - reviewing → implementing\n   - reviewing → failed\n   - review → done\n   - review → rejected\n   - review → implementing\n   - failed → backlog\n2. Every invalid transition throws InvalidTransitionError:\n   - done → any state\n   - rejected → any state\n   - backlog → implementing (skipping stages)\n   - verifying → review (skipping reviewing)\n   - reviewing → done (skipping review)\n3. Edge cases:\n   - same state → same state throws (no self-transitions)\n   - undefined states throw\n4. Helper functions:\n   - canTransition returns true for valid, false for invalid\n   - getValidTransitions returns correct array for each state\n\nAim for 100% branch coverage. Run with: pnpm test --filter engine -- task-state-machine",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-20T17:25:48.882Z"
       },
       {
         "id": "6",
@@ -449,9 +450,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-20T17:24:39.946Z",
+      "lastModified": "2026-12-20T17:25:48.883Z",
       "taskCount": 28,
-      "completedCount": 7,
+      "completedCount": 8,
       "tags": [
         "master"
       ]

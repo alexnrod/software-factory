@@ -133,3 +133,12 @@
 - Gate: typecheck, lint and test exit 0.
 - Learnings: a typed lint fails on `drizzle.config.ts` until it is in the engine tsconfig `include`. After a schema change, run `npm run db:generate` and migrate both databases. `npm audit` reports moderate advisories for esbuild under drizzle-kit and for vitest 3. Both are dev-only, and the fixes are major upgrades.
 - Review: one Nice to have (the plan's state list), fixed. No findings rejected.
+
+## Iteration 6, task 5 (done)
+
+- Added `packages/engine/src/domain/task-state-machine.ts`: `InvalidTransitionError`, `transition`, `canTransition` and `getValidTransitions` over a `TRANSITIONS` table typed with `TaskStatus` from the schema. `canTransition` checks `Object.hasOwn`, so a state outside the enum (bad API input) is rejected instead of crashing.
+- Deviation: the task text also says "any state except done/rejected → failed", but its own transition table and test strategy do not allow backlog, awaiting_approval or failed → failed. I followed the table: no run is active in those states, so nothing can fail there. Add the edges if a later task needs them.
+- Test `task-state-machine.test.ts` checks all 100 state pairs (17 allowed, 83 rejected, including self-transitions), the error fields, unknown states and `getValidTransitions` per state.
+- Deleted `packages/engine/src/smoke.test.ts`, because real engine tests exist now.
+- Gate: typecheck, lint and test exit 0 (48 tests).
+- Review: no findings.
