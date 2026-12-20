@@ -111,3 +111,14 @@
 - `resume` replays the same fixture (marked `shortcut:`). The verify loop (task 13) needs a different fixture per call: extend the fake then.
 - Gate: typecheck, lint and test exit 0.
 - Review: one finding, fixed: the `resume` signature had no worktree path or limits, so the real driver could not implement it. No findings rejected.
+
+## Iteration 4, task 14 (done)
+
+- Added `packages/engine/src/runner/git-host.ts`: `PR`, `CreatePROptions`, `GitHost`, `toPR` and `RealGitHost`. `push` runs `git push --set-upstream origin <branch>` in the worktree. `createPR` runs `gh pr create` and then `gh pr view <url> --json`. `getPRByBranch` runs `gh pr list --head <branch> --state all --limit 1`, which returns the newest PR or null. All calls go through `execFile`.
+- `PR` has `number`, `url`, `branch`, `state` (open|merged|closed) and `checksStatus` (pending|passed|failed), because the PR watcher (task 15) needs state and checks. `toPR` maps gh's `statusCheckRollup`: any failed, cancelled, timed-out or errored entry gives failed; an entry still running or no checks at all gives pending; anything else gives passed.
+- Added `fake-git-host.ts`: `FakeGitHost` records `calls` and keeps `prs` in memory. A test changes state or checks by editing the PR object that `createPR` returns.
+- Deviations from the task text: there is no `prResponses` map, because tests edit `prs` directly. The task ID in the PR body belongs to the caller (PRManager, task 15).
+- Skipped: the manual smoke script for `RealGitHost`. No task owns it yet. Write one shared smoke script for the real driver and the real Git host with task 11.
+- Gate: typecheck, lint and test exit 0.
+- Learnings: `noUncheckedIndexedAccess` is on, so array indexing in tests needs a guard. Keep the returned object instead of indexing.
+- Review: no findings.
