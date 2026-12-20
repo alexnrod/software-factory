@@ -34,6 +34,9 @@ export function createTaskRepository(db: Db) {
     listByProject(projectId: number): Promise<Task[]> {
       return db.select().from(tasks).where(eq(tasks.projectId, projectId)).orderBy(tasks.id);
     },
+    async setAttemptCount(id: number, attemptCount: number): Promise<void> {
+      await db.update(tasks).set({ attemptCount }).where(eq(tasks.id, id));
+    },
     updateStatus(id: number, status: TaskStatus): Promise<Task> {
       return db.transaction((tx) => setTaskStatus(tx, id, status));
     },

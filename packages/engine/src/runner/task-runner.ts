@@ -4,7 +4,7 @@ import { createProjectRepository } from '../db/repositories/project-repository.j
 import { createRunRepository, type Run, type RunResult } from '../db/repositories/run-repository.js';
 import { createTaskRepository } from '../db/repositories/task-repository.js';
 import type { RunJob } from '../jobs/queue.js';
-import type { AgentDriver } from './agent-driver.js';
+import type { AgentDriver, RunEvent } from './agent-driver.js';
 import type { createWorktreeManager } from './worktree-manager.js';
 
 export interface TaskRunnerOptions {
@@ -43,20 +43,10 @@ export function createTaskRunner(db: Db, { agent, worktrees, turnLimit, timeoutM
           ? worktrees.worktreePath(project, task)
           : await worktrees.create(project, task);
 
-        result = failed('agent ended without a result event');
-        let error: string | undefined;
-        let sequence = 0;
         const prompt = task.description ? `${task.title}\n\n${task.description}` : task.title;
-        for await (const event of agent.run({ worktreePath, prompt, turnLimit, timeoutMs })) {
-          await runs.appendEvent({ runId, sequence: sequence++, eventType: event.type, payload: event });
-          if (event.type === 'error') error ??= event.message;
-          if (event.type === 'result') {
-            result = { status: 'succeeded', cost: event.cost, tokens: event.tokens, exitReason: null };
-          }
-        }
-        if (error !== undefined) result = { ...result, status: 'failed', exitReason: error };
+        ({ result } = await recordEvents(runs, runId, agent.run({ worktreePath, prompt, turnLimit, timeoutMs })));
       } catch (err) {
-        result = failed(err instanceof Error ? err.message : String(err));
+        result = failed(errorMessage(err));
       }
 
       const run = await runs.finish(runId, result);
@@ -67,6 +57,33 @@ export function createTaskRunner(db: Db, { agent, worktrees, turnLimit, timeoutM
   };
 }
 
-function failed(exitReason: string): RunResult {
+/**
+ * Stores every event of an agent stream on the run and returns the run's result. An error event fails
+ * the run; a stream without a result event fails it too. Thrown errors (e.g. a timeout) propagate.
+ */
+export async function recordEvents(
+  runs: ReturnType<typeof createRunRepository>,
+  runId: number,
+  events: AsyncGenerator<RunEvent>,
+): Promise<{ result: RunResult; sessionId?: string }> {
+  let result = failed('agent ended without a result event');
+  let sessionId: string | undefined;
+  let error: string | undefined;
+  let sequence = 0;
+  for await (const event of events) {
+    await runs.appendEvent({ runId, sequence: sequence++, eventType: event.type, payload: event });
+    if (event.type === 'error') error ??= event.message;
+    if (event.type === 'result') {
+      result = { status: 'succeeded', cost: event.cost, tokens: event.tokens, exitReason: null };
+      sessionId = event.sessionId;
+    }
+  }
+  if (error !== undefined) result = { ...result, status: 'failed', exitReason: error };
+  return { result, sessionId };
+}
+
+export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+export function failed(exitReason: string): RunResult {
   return { status: 'failed', cost: null, tokens: null, exitReason };
 }

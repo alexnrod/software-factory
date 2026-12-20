@@ -185,3 +185,14 @@
 - Not done: the acceptance "a queued task produces a commit" needs a driver that really commits; the fake only replays. Leave it to the integration test (task 26).
 - Gate: typecheck, lint and test exit 0 (69 tests).
 - Review: no findings.
+
+## Iteration 11, task 13 (done)
+
+- Added `packages/engine/src/runner/verify-loop.ts`: `runChecks(commands, cwd, timeoutMs)` runs each check through `sh` in the worktree and returns the first failure with the tail (20k chars) of stdout+stderr. `createVerifyLoop(db, { agent, turnLimit, timeoutMs, maxAttempts = 3 }).verify(task, project, worktreePath, sessionId)` sets `attempt_count` per attempt, resumes the session after each failed attempt except the last as a new `verifying` run, and moves the task to `reviewing` or `failed`. The next resume uses the session id from the newest result event.
+- Moved the runner's event loop into `recordEvents(runs, runId, events)` in `task-runner.ts` (also exported `failed` and `errorMessage`), so runner and verify loop store events the same way.
+- Deviations from the task text: success goes to `reviewing`, not `review`, because the state machine requires the review rounds first (plan Runner step 7). A failed or timed-out resume run fails the task right away. A check gets the agent's `timeoutMs`; a timeout counts as a failed check.
+- Not wired yet: nothing calls `verify` after an implementing run. The runner must keep the session id of the implementing run's result event; wire it with the PR manager (task 15) or the integration test (task 26). `attempt_count` restarts at 1 on every `verify` call; the retry task decides whether it counts across retries.
+- Test `verify-loop.test.ts` (factory_test, temp dir, `RecordingDriver` subclass of the fake to capture resume prompts): pass on the first attempt, pass on the second with the output in the prompt, fail after 3 attempts with the newest session id, failed resume, timed-out resume, `runChecks` order, stderr and timeout. The flaky check counts its runs in a file, so the fake needs no per-call fixture.
+- Learnings: resume runs get no heartbeat; the job's own run does. The Phase 5 watchdog must not fail a `verifying` run that has no heartbeat while its job is alive.
+- Gate: typecheck, lint and test exit 0 (75 tests).
+- Review: one Should fix, fixed: checks had no time limit, so a hanging check would block the worker until pg-boss expired the job. No findings rejected.
