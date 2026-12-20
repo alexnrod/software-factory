@@ -62,3 +62,9 @@
 - Learnings: `tseslint.config` is deprecated, so use `defineConfig` from `eslint/config`. A type-checked lint of `eslint.config.js` fails unless you disable type-checked rules for `**/*.js`.
 - Review: no findings.
 
+
+## Iteration 2, task 3 (BLOCKED by sandbox)
+
+- Wrote `compose.yaml` (postgres:17.7-alpine, `127.0.0.1:54329`, user/password/db `factory`, named volume `pgdata`, `pg_isready` healthcheck) and `scripts/init-db.sql` (creates `factory_test`). Gate passes; the tag 17.7-alpine is not yet verified by a pull.
+- Blocker: `docker compose up -d --wait` fails with `unknown shorthand flag: 'd'` and `Error loading config file: open ~/.docker/config.json: operation not permitted`. The sandbox denies reads of `~/.docker`, so the docker CLI cannot load its compose plugin from `~/.docker/cli-plugins`. The `docker compose *` entry in `sandbox.excludedCommands` does not take the command out of the sandbox, because `allowUnsandboxedCommands` is false. Not worked around (a standalone `/usr/local/bin/docker-compose` exists; not used).
+- Needed from Alex, one of: set `allowUnsandboxedCommands: true` so `excludedCommands` applies; or remove `~/.docker` from `denyRead` (its config may hold registry credentials); or start Postgres yourself with `docker compose up -d --wait`. Then the loop resumes task 3: verify `docker compose ps` shows healthy and that `factory` and `factory_test` exist (psql is not installed; use `docker compose exec postgres psql -U factory -l`), then set done.
