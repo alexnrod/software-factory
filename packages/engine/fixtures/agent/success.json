@@ -1,0 +1,9 @@
+[
+  { "type": "assistant", "message": "I will add the greeting and commit it." },
+  { "type": "tool_use", "tool": "Write", "input": { "file_path": "hello.txt", "content": "hello\n" } },
+  { "type": "tool_result", "output": "File created successfully at: hello.txt" },
+  { "type": "tool_use", "tool": "Bash", "input": { "command": "git add hello.txt && git commit -m 'feat: add greeting'" } },
+  { "type": "tool_result", "output": "[factory/1-add-greeting 3f2a1b9] feat: add greeting" },
+  { "type": "assistant", "message": "Committed hello.txt." },
+  { "type": "result", "cost": 0.0412, "tokens": 5310, "sessionId": "11111111-1111-4111-8111-111111111111" }
+]

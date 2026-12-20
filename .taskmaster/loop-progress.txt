@@ -102,3 +102,12 @@
 - Gate: typecheck, lint and test exit 0.
 - Learnings: test commits need `-c commit.gpgsign=false -c user.name=… -c user.email=…`, because global signing is on and the sandbox hides ~/.gnupg. On macOS, `realpathSync` the tmp dir, because git reports `/private/...` paths. `task-master next` chose task 9 before task 4 (its only dependency is task 1).
 - Review: no findings. Open point for the retry task: `create` fails when the branch from an earlier failed attempt still exists. Whether a retry reuses or resets that branch is undecided.
+
+## Iteration 3, task 10 (done)
+
+- Added `packages/engine/src/runner/agent-driver.ts`: `RunOptions`, `RunEvent` (the union from the task), `AgentDriver` and `AgentTimeoutError`. Added `fake-agent-driver.ts`: `FakeAgentDriver(fixturePath)` replays a JSON array of `RunEvent`. Fixtures in `packages/engine/fixtures/agent/`: `success.json` (commit), `failure.json` (error event, then result), `timeout.json` (partial stream).
+- Timeout rule: a recording without a `result` event is a killed session, so the fake throws `AgentTimeoutError` after the last event. The real driver (task 11) must throw `AgentTimeoutError` on its wall-clock timeout, so the runner (task 12) catches one error type for both.
+- Deviation from the task text: `resume(sessionId, options: RunOptions)` instead of `resume(sessionId, prompt)`. `claude --resume` must run in the same worktree with a turn limit and a timeout; `options.prompt` carries the follow-up.
+- `resume` replays the same fixture (marked `shortcut:`). The verify loop (task 13) needs a different fixture per call: extend the fake then.
+- Gate: typecheck, lint and test exit 0.
+- Review: one finding, fixed: the `resume` signature had no worktree path or limits, so the real driver could not implement it. No findings rejected.

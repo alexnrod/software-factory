@@ -1,0 +1,7 @@
+[
+  { "type": "assistant", "message": "I will run the build." },
+  { "type": "tool_use", "tool": "Bash", "input": { "command": "npm run build" } },
+  { "type": "tool_result", "output": "Error: Cannot find module 'missing-dep'" },
+  { "type": "error", "message": "Reached maximum number of turns (2)" },
+  { "type": "result", "cost": 0.0187, "tokens": 2204, "sessionId": "22222222-2222-4222-8222-222222222222" }
+]

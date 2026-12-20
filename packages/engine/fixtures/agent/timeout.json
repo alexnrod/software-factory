@@ -1,0 +1,4 @@
+[
+  { "type": "assistant", "message": "I will run the full test suite." },
+  { "type": "tool_use", "tool": "Bash", "input": { "command": "npm test -- --watch" } }
+]
