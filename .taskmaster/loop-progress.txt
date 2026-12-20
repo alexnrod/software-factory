@@ -142,3 +142,14 @@
 - Deleted `packages/engine/src/smoke.test.ts`, because real engine tests exist now.
 - Gate: typecheck, lint and test exit 0 (48 tests).
 - Review: no findings.
+
+## Iteration 7, task 6 (done)
+
+- Added `packages/engine/src/db/connection.ts`: `createDb(url)` (default `DATABASE_URL`, then `factory` on 127.0.0.1:54329) plus the types `Db` and `Tx`. Close the pool with `db.$client.end()`.
+- Added `src/db/repositories/`: `project-repository.ts` (create, findById, findByName, list), `task-repository.ts` (create, findById, findByStatus, listByProject, updateStatus), `run-repository.ts` (create, findById, listByTask, finish, appendEvent, listEvents ordered by sequence) and `approval-repository.ts` (decide, listByTask).
+- `setTaskStatus(tx, id, next)` locks the row (`FOR UPDATE`) and then applies `transition`. `updateStatus` and `approvals.decide` both use it. `decide` inserts the approval and moves the task in one transaction: approve goes to implementing, reject goes to backlog.
+- Deviations: there is no separate run-events repository, because events live in the run repository. The caller of `appendEvent` passes the sequence, and a duplicate sequence fails on the unique key. There is no update for the plan or the attempt count yet: the planning and retry tasks add them.
+- Test `repositories.test.ts` runs against `factory_test` (`TEST_DATABASE_URL` overrides it). It applies the migrations in `beforeAll` and truncates every table before each test. It covers CRUD for each entity, valid and invalid transitions, an unknown task or run, event order, a duplicate sequence, approve and reject, and the rollback of an approval on a task in the wrong state.
+- Gate: typecheck, lint and test exit 0 (58 tests).
+- Learnings: only one test file may touch `factory_test`, because vitest runs files in parallel and each file truncates the tables (marked `shortcut:`). A second DB test file needs `fileParallelism: false` or its own database. The drizzle-orm migrator shares `drizzle.__drizzle_migrations` with drizzle-kit, so the two do not conflict.
+- Review: one Should fix, fixed: the migrations path used `URL.pathname`, which breaks on a path with a space, so it now uses `fileURLToPath`. No findings rejected.

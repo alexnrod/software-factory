@@ -1,0 +1,38 @@
+import { eq } from 'drizzle-orm';
+import { transition } from '../../domain/task-state-machine.js';
+import type { Db, Tx } from '../connection.js';
+import { tasks, type TaskStatus } from '../schema.js';
+
+export type Task = typeof tasks.$inferSelect;
+export type NewTask = typeof tasks.$inferInsert;
+
+// Locks the row so two concurrent transitions cannot both pass the state machine check.
+export async function setTaskStatus(tx: Tx, id: number, next: TaskStatus): Promise<Task> {
+  const [task] = await tx.select().from(tasks).where(eq(tasks.id, id)).for('update');
+  if (!task) throw new Error(`Task ${String(id)} not found`);
+  transition(task.status, next);
+  const [updated] = await tx.update(tasks).set({ status: next }).where(eq(tasks.id, id)).returning();
+  return updated as Task;
+}
+
+export function createTaskRepository(db: Db) {
+  return {
+    async create(data: NewTask): Promise<Task> {
+      const [task] = await db.insert(tasks).values(data).returning();
+      return task as Task;
+    },
+    async findById(id: number): Promise<Task | undefined> {
+      const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+      return task;
+    },
+    findByStatus(status: TaskStatus): Promise<Task[]> {
+      return db.select().from(tasks).where(eq(tasks.status, status)).orderBy(tasks.id);
+    },
+    listByProject(projectId: number): Promise<Task[]> {
+      return db.select().from(tasks).where(eq(tasks.projectId, projectId)).orderBy(tasks.id);
+    },
+    updateStatus(id: number, status: TaskStatus): Promise<Task> {
+      return db.transaction((tx) => setTaskStatus(tx, id, status));
+    },
+  };
+}
