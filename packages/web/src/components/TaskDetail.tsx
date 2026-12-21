@@ -1,3 +1,4 @@
+import { Expandable, Markdown } from "./Markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { subscribe } from "../live";
 import { getJson } from "./Board";
@@ -347,13 +348,13 @@ export function TaskDetail({ taskId, back, projects, epics }: { taskId: number; 
       <div className="d-cols">
         <div>
           <section className="sec" aria-label="Description">
-            <h2>Description</h2>
-            <div className="md text">{task.description || <span className="muted">No description.</span>}</div>
+            <Expandable title="Description" canExpand={Boolean(task.description)}>
+              {task.description ? <Markdown source={task.description} /> : <p className="muted">No description.</p>}
+            </Expandable>
           </section>
           <section className="sec" aria-label="Plan">
-            <h2>Plan</h2>
             {task.plan ? (
-              <>
+              <Expandable title="Plan">
                 {task.readinessStatus && (
                   <div className="note" data-tone={task.readinessStatus === "ready" ? "run" : "you"}>
                     <strong>{task.readinessStatus === "ready" ? "Agent's assessment: ready to implement" : "Agent's assessment: needs more information"}</strong>
@@ -364,12 +365,15 @@ export function TaskDetail({ taskId, back, projects, epics }: { taskId: number; 
                     </ul>
                   </div>
                 )}
-                <div className="md text">{task.plan}</div>
-              </>
+                <Markdown source={task.plan} />
+              </Expandable>
             ) : (
+              <>
+              <h2>Plan</h2>
               <p className="muted">
                 {s === "planning" ? "The planning run is writing the plan. It appears here when the run ends." : "No plan yet. Start planning and an agent writes one for your approval."}
               </p>
+              </>
             )}
           </section>
           <section className="sec" aria-label="Approvals">

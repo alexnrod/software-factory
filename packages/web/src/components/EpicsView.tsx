@@ -1,3 +1,4 @@
+import { Markdown } from "./Markdown";
 import { useEffect, useState } from "react";
 import { getJson } from "./Board";
 import { subscribe } from "../live";
@@ -112,7 +113,7 @@ function EpicPane({ epic, projects }: { epic: EpicDetail; projects: Map<number, 
         <div>
           <section className="sec" aria-label="Description">
             <h2>Description</h2>
-            <div className="md text">{epic.description || <span className="muted">No description.</span>}</div>
+            {epic.description ? <Markdown source={epic.description} /> : <p className="muted">No description.</p>}
           </section>
           <section className="sec" aria-label="Cost and tokens">
             <h2>Cost and tokens</h2>

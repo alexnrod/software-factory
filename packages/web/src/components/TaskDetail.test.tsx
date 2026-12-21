@@ -113,7 +113,7 @@ it("shows header, description, plan, approvals, review rounds and totals", async
   expect(section("Description").getByText("Say hello.")).toBeTruthy();
 
   const plan = section("Plan");
-  expect(plan.getByText("1. Write hello.txt")).toBeTruthy();
+  expect(plan.getByText("Write hello.txt", { selector: "ol > li" })).toBeTruthy();
   expect(plan.getByText("Agent's assessment: needs more information").closest(".note")?.getAttribute("data-tone")).toBe("you");
   expect(plan.getByText("Which greeting?")).toBeTruthy();
   expect(section("Approvals").getByText("Approved")).toBeTruthy();

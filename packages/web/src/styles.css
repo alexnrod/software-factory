@@ -401,3 +401,21 @@ a.chip:hover { border-color: currentColor; }
   .ev > div { grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* Markdown and the reader */
+.md h1, .md h2 { font-size: var(--fs-lg); font-weight: 600; margin-top: var(--sp-4); }
+.md > :first-child { margin-top: 0; }
+.md a { color: var(--c-link); }
+.md blockquote { padding-left: var(--sp-3); border-left: 3px solid var(--c-border); color: var(--c-text-2); }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td { padding: 4px var(--sp-2); border: 1px solid var(--c-border); text-align: left; }
+.md th { background: var(--c-sunken); font-weight: 600; }
+.md li + li { margin-top: 2px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.sec-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 600; }
+.sec-head + * { margin-top: var(--sp-2); }
+.dlg.reader { width: min(960px, calc(100vw - 24px)); height: calc(100dvh - 48px); display: flex; flex-direction: column; }
+.dlg.reader:not([open]) { display: none; }
+.reader-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--c-border); }
+.reader-body { flex: 1; overflow: auto; padding: var(--sp-5); font-size: var(--fs-md); line-height: 1.6; }
+.reader-body .md { max-width: 80ch; margin: 0 auto; }

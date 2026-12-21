@@ -1,3 +1,4 @@
+import { Markdown } from "./Markdown";
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { getJson, postJson } from "./Board";
 
@@ -171,8 +172,7 @@ export function CreateDialog({ onClose, epicId }: { onClose: () => void; epicId?
           </div>
           <label htmlFor="nDesc">Description</label>
           <textarea className="field" id="nDesc" rows={6} hidden={preview} value={description} onChange={(e) => { setDescription(e.target.value); }} />
-          {/* shortcut: plain text preview like the task detail, no Markdown renderer; add one when the detail renders Markdown. */}
-          {preview && <div className="preview md text">{description || <span className="muted">Nothing to preview yet.</span>}</div>}
+          {preview && <div className="preview">{description ? <Markdown source={description} /> : <span className="muted">Nothing to preview yet.</span>}</div>}
           <p className="hint">
             {isTask
               ? "Markdown works. The planning agent reads this first; a list of acceptance criteria helps it most."

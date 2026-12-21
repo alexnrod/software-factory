@@ -106,7 +106,7 @@ it("previews the description", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Write" }));
   type("Description", "- one");
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
-  expect(screen.getByText("- one", { selector: "div" }).className).toBe("preview md text");
+  expect(screen.getByText("one", { selector: ".preview li" })).toBeTruthy();
 });
 
 it("submits once on a double Ctrl+Enter and says the task exists when start fails", async () => {
