@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
 import { canTransition } from '../../domain/task-state-machine.js';
 import type { Db } from '../connection.js';
-import { runEvents, runs, tasks } from '../schema.js';
+import { runEvents, runs, tasks, workerHeartbeat } from '../schema.js';
 import { setTaskStatus } from './task-repository.js';
 
 export type Run = typeof runs.$inferSelect;
@@ -34,6 +34,14 @@ export function createRunRepository(db: Db) {
     },
     async heartbeat(id: number): Promise<void> {
       await db.update(runs).set({ heartbeatAt: new Date() }).where(eq(runs.id, id));
+    },
+    async workerBeat(): Promise<void> {
+      const heartbeatAt = new Date();
+      await db.insert(workerHeartbeat).values({ heartbeatAt }).onConflictDoUpdate({ target: workerHeartbeat.id, set: { heartbeatAt } });
+    },
+    async lastWorkerHeartbeat(): Promise<Date | null> {
+      const [row] = await db.select().from(workerHeartbeat);
+      return row?.heartbeatAt ?? null;
     },
     /** On worker startup: fails running runs whose heartbeat is older than `staleMs`, and their tasks. Runs never claimed have no heartbeat and stay queued. */
     failStale(staleMs = 5 * 60_000): Promise<Run[]> {

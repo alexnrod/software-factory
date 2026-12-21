@@ -19,7 +19,7 @@ afterAll(async () => {
   await db.$client.end();
 });
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE projects, epics, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE projects, epics, tasks, runs, run_events, approvals, worker_heartbeat RESTART IDENTITY CASCADE`);
 });
 
 async function call(method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) {
@@ -36,6 +36,15 @@ async function awaitingTask() {
   await tasks.updateStatus(1, 'planning');
   await tasks.storePlan(1, { plan: 'Do it', readinessStatus: 'needs_info', readinessReasons: ['Which format?'] });
 }
+
+describe('health', () => {
+  it('returns the last worker heartbeat', async () => {
+    expect(await call('GET', '/api/health')).toEqual({ status: 200, body: { api: 'ok', worker: { lastHeartbeatAt: null } } });
+    await createRunRepository(db).workerBeat();
+    const { body } = await call('GET', '/api/health');
+    expect(Date.parse((body as { worker: { lastHeartbeatAt: string } }).worker.lastHeartbeatAt)).toBeGreaterThan(Date.now() - 60_000);
+  });
+});
 
 describe('projects', () => {
   it('creates, lists and shows projects', async () => {

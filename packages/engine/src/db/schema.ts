@@ -1,4 +1,5 @@
 import {
+  check,
   doublePrecision,
   integer,
   jsonb,
@@ -9,6 +10,7 @@ import {
   timestamp,
   unique,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const taskStatus = pgEnum('task_status', [
   'backlog',
@@ -143,3 +145,13 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
   auth: text('auth').notNull(),
   createdAt: createdAt(),
 });
+
+// One row (id 1) the worker overwrites every 30 seconds; the UI shows "Worker offline" when it is old.
+export const workerHeartbeat = pgTable(
+  'worker_heartbeat',
+  {
+    id: integer('id').primaryKey().default(1),
+    heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [check('worker_heartbeat_one_row', sql`${t.id} = 1`)],
+);

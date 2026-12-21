@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { getJson } from "./Board";
 import { CreateDialog } from "./CreateDialog";
 import { PushButton } from "./PushButton";
 import { reconnect, useConn } from "../live";
@@ -45,6 +46,22 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
   const [since, setSince] = useState<Date | null>(null);
   if ((conn === "live") !== (since === null)) setSince(conn === "live" ? null : new Date());
   const [creating, setCreating] = useState(false);
+  const [workerOffline, setWorkerOffline] = useState(false);
+
+  useEffect(() => {
+    const check = () => {
+      getJson<{ worker: { lastHeartbeatAt: string | null } }>("/api/health")
+        .then(({ worker }) => {
+          setWorkerOffline(!worker.lastHeartbeatAt || Date.now() - Date.parse(worker.lastHeartbeatAt) > 2 * 60_000);
+        })
+        .catch(() => undefined); // an unreachable API already shows as the connection state
+    };
+    check();
+    const timer = setInterval(check, 30_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -111,6 +128,12 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
           <span className="conn-label">{label}</span>
           <span className="sr-only">Live connection: {label}</span>
         </span>
+        {workerOffline && (
+          <span className="conn" role="status" data-tone="you">
+            <span className="glyph"></span>
+            Worker offline
+          </span>
+        )}
         <PushButton />
         <button
           className="btn btn-quiet"

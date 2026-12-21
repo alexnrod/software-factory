@@ -154,3 +154,23 @@ it("focuses the search with /, but not while Create is open", () => {
   expect(document.activeElement).toBe(q);
   q.remove();
 });
+
+it("shows Worker offline when the heartbeat is missing or older than 2 minutes", async () => {
+  const health = (lastHeartbeatAt: string | null) => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ api: "ok", worker: { lastHeartbeatAt } }))));
+  };
+  health(new Date(Date.now() - 3 * 60_000).toISOString());
+  render(<Harness />);
+  expect(await screen.findByText("Worker offline")).toBeTruthy();
+  cleanup();
+
+  health(null);
+  render(<Harness />);
+  expect(await screen.findByText("Worker offline")).toBeTruthy();
+  cleanup();
+
+  health(new Date().toISOString());
+  render(<Harness />);
+  await act(() => new Promise((r) => setTimeout(r, 10)));
+  expect(screen.queryByText("Worker offline")).toBeNull();
+});

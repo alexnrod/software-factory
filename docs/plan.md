@@ -136,6 +136,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - `worker/worker.ts` `createWorker(db, { agent, gitHost, config })` returns the `processRuns` handler. A stage that throws fails the job's run (cost and tokens kept) and the task; the handler does not rethrow, so the next job runs. One log line per job start and end.
 - `worker/pr-polling.ts` `withPRPolling(handler, checkPRs, intervalMs)` wraps that handler: jobs and PR polls share one lock, a poll during a job is skipped, a job waits for a running poll.
 - `runs.failStale()` runs once on worker startup: running runs with a heartbeat older than 5 minutes become failed (`worker restarted`) and their tasks move to failed; runs never claimed have no heartbeat and stay queued.
+- `worker_heartbeat` holds one row (id 1). The worker calls `runs.workerBeat()` every 30 seconds; `GET /api/health` returns it as `worker.lastHeartbeatAt`, and the header shows "Worker offline" when it is missing or older than 2 minutes.
 
 ### Phase 5: always-on operation
 

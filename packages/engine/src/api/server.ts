@@ -97,6 +97,7 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
     if (epicId != null && !(await epics.findById(epicId))) throw new HttpError(400, `Epic ${String(epicId)} not found`);
   };
 
+  app.get('/api/health', async () => ({ api: 'ok', worker: { lastHeartbeatAt: await runs.lastWorkerHeartbeat() } }));
   app.get('/api/epics', () => epics.listWithCounts());
   app.post<{ Body: Parameters<typeof epics.create>[0] }>('/api/epics', { schema: { body: epicBody } }, async (req, reply) =>
     reply.code(201).send(await epics.create(req.body)),

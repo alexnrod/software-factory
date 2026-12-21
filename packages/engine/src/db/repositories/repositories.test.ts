@@ -27,7 +27,7 @@ afterAll(async () => {
   await db.$client.end();
 });
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE projects, epics, tasks, runs, run_events, approvals RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE projects, epics, tasks, runs, run_events, approvals, worker_heartbeat RESTART IDENTITY CASCADE`);
 });
 
 const newProject = () =>
@@ -193,6 +193,15 @@ describe('run repository', () => {
     expect(await runs.findById(staleRun.id)).toMatchObject({ status: 'failed', exitReason: 'worker restarted' });
     expect(await runs.findById(freshRun.id)).toMatchObject({ status: 'running', finishedAt: null });
     expect((await tasks.list()).map((t) => t.status)).toEqual(['failed', 'implementing', 'planning']);
+  });
+
+  it('keeps one worker heartbeat row', async () => {
+    expect(await runs.lastWorkerHeartbeat()).toBeNull();
+    await runs.workerBeat();
+    const first = await runs.lastWorkerHeartbeat();
+    await runs.workerBeat();
+    expect((await runs.lastWorkerHeartbeat())?.getTime()).toBeGreaterThanOrEqual(first?.getTime() ?? Infinity);
+    expect((await db.execute(sql`SELECT count(*)::int AS n FROM worker_heartbeat`)).rows).toEqual([{ n: 1 }]);
   });
 
   it('fails to finish an unknown run', async () => {

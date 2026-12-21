@@ -595,3 +595,13 @@
 - Gate: typecheck, lint and test exit 0 (232 tests). docs/plan.md: one line in Phase 4c.
 - Learnings: task 52 calls `runs.failStale()` before `processRuns`. pg-boss `retryLimit: 0` means the dead job is never redelivered, so no queue cleanup is needed.
 - Review: no findings. None rejected.
+
+## Iteration 7, task 51 (done)
+
+- Iteration 6 left the work uncommitted; this iteration verified and finished it.
+- Migration 0010 adds `worker_heartbeat` (id integer PK default 1, CHECK id = 1, `heartbeat_at`). `runs.workerBeat()` upserts the row, `runs.lastWorkerHeartbeat()` reads it (null when missing).
+- `GET /api/health` returns `{ api: 'ok', worker: { lastHeartbeatAt } }`. Shell polls it every 30 s and shows a `conn` badge "Worker offline" (tone `you`) when the heartbeat is missing or older than 2 minutes.
+- Tests: repository (one row after two beats), API (null, then a recent date), Shell (old, missing, fresh heartbeat).
+- Gate: typecheck, lint and test exit 0 (235 tests). `drizzle-kit generate` reports no drift. docs/plan.md: one line in Phase 4c.
+- Learnings: task 52 owns the 30-second `setInterval(runs.workerBeat, 30_000)` in worker/index.ts and must clear it on shutdown.
+- Review: no findings. None rejected.
