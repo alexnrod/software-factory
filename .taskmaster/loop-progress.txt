@@ -631,3 +631,9 @@
 - Gate: typecheck, lint and test exit 0 (237 tests). docs/plan.md unchanged (no decision changed).
 - Learnings: `prPollMs` set to an hour keeps the watcher out of the test; afterAll stops polling, then the queue, then the db. Delete `pgboss.job` rows for `run-task` before `processRuns` so leftovers from queue.test.ts are not picked up.
 - Review: one Nice to have (clone setup duplicated with worker.test.ts), rejected: two test files do not justify a shared helper.
+
+---
+# Loop Complete: 2026-12-21T16:26:14.096Z
+- Total iterations: 10
+- Tasks completed: 10
+- Final status: all_complete
