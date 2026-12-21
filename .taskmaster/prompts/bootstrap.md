@@ -1,6 +1,6 @@
 TASK: Implement ONE task or subtask from the Task Master backlog of this repository.
 
-Read `.taskmaster/docs/prd.md`, `.taskmaster/docs/prd-4b.md` and `docs/plan.md` before you start. They are the requirements. For UI tasks, `docs/design/ui.html` is the approved design.
+Read `.taskmaster/docs/prd.md`, `.taskmaster/docs/prd-4b.md`, `.taskmaster/docs/prd-4c.md` and `docs/plan.md` before you start. They are the requirements. For UI tasks, `docs/design/ui.html` is the approved design.
 
 PROCESS:
 1. `task-master next`, then `task-master show <id>`. Set it in progress: `task-master set-status --id=<id> --status=in-progress`.
