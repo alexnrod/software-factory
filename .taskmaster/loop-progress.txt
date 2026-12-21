@@ -546,3 +546,19 @@
 - Total iterations: 19
 - Tasks completed: 19
 - Final status: all_complete
+
+# Taskmaster Loop Progress
+# Started: 2026-12-21T16:04:34.008Z
+# Preset: .taskmaster/prompts/bootstrap.md
+# Max Iterations: 12
+
+---
+
+
+## Iteration 1, task 46 (done)
+
+- `POST /api/tasks/:id/approve` calls `queue?.enqueueRun(task.id, 'implementing')` after `approvals.decide` commits, with the same `shortcut:` note as /start. Reject enqueues nothing.
+- Test in server.test.ts with a fake queue: reject enqueues none, approve enqueues one implementing job, a second approve gets 409 and enqueues nothing.
+- Gate: typecheck, lint and test exit 0 (222 tests). docs/plan.md records that approve enqueues the implementing job.
+- Learnings: `tasks.storePlan` is the way to put a test task into awaiting_approval (after `updateStatus(id, 'planning')`).
+- Review: no findings. None rejected.

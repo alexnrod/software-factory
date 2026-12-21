@@ -151,6 +151,33 @@ describe('approvals', () => {
     });
   });
 
+  it('enqueues implementing on approve and nothing on reject', async () => {
+    const enqueued: [number, string][] = [];
+    const withQueue = createServer(db, {}, undefined, {
+      enqueueRun: (taskId, stage) => {
+        enqueued.push([taskId, stage]);
+        return Promise.resolve({ taskId, stage, runId: 0 });
+      },
+    });
+    try {
+      await awaitingTask();
+      await call('POST', '/api/tasks', { projectId: 1, title: 'Add import' });
+      const tasks = createTaskRepository(db);
+      await tasks.updateStatus(2, 'planning');
+      await tasks.storePlan(2, { plan: 'Do it', readinessStatus: 'ready', readinessReasons: [] });
+      const reject = await withQueue.inject({ method: 'POST', url: '/api/tasks/2/reject', payload: { comment: 'No' } });
+      expect(reject.statusCode).toBe(201);
+      expect(enqueued).toEqual([]);
+      const approve = await withQueue.inject({ method: 'POST', url: '/api/tasks/1/approve' });
+      expect(approve.statusCode).toBe(201);
+      expect(enqueued).toEqual([[1, 'implementing']]);
+      expect((await withQueue.inject({ method: 'POST', url: '/api/tasks/1/approve' })).statusCode).toBe(409);
+      expect(enqueued).toHaveLength(1);
+    } finally {
+      await withQueue.close();
+    }
+  });
+
   it('refuses a task that is not awaiting approval, or unknown', async () => {
     await call('POST', '/api/projects', project);
     await call('POST', '/api/tasks', { projectId: 1, title: 'Add export' });
