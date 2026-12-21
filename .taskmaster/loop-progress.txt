@@ -587,3 +587,11 @@
 - Gate: typecheck, lint and test exit 0 (231 tests). docs/plan.md: one line on withPRPolling in Phase 4c.
 - Learnings: lint forbids `() => undefined as void`; write `let f: () => void = () => undefined`. `vi.advanceTimersByTimeAsync` flushes the promise chains between ticks.
 - Review: one Nice to have (the `finally` could clear a lock a waiter already took), fixed with `if (busy === current)`. None rejected.
+
+## Iteration 5, task 50 (done)
+
+- `runs.failStale(staleMs = 5 min)` in run-repository.ts: one transaction updates running runs with `heartbeat_at` older than the cutoff to failed (`worker restarted`, `finished_at` set) and moves each task to failed with `setTaskStatus` when `canTransition` allows it. Returns the failed runs so task 52 can log them. Runs with a null heartbeat (queued, never claimed) are untouched because `lt` excludes NULL.
+- Test in repositories.test.ts: a stale run and its task fail, a fresh running run and a never-claimed run stay as they are.
+- Gate: typecheck, lint and test exit 0 (232 tests). docs/plan.md: one line in Phase 4c.
+- Learnings: task 52 calls `runs.failStale()` before `processRuns`. pg-boss `retryLimit: 0` means the dead job is never redelivered, so no queue cleanup is needed.
+- Review: no findings. None rejected.

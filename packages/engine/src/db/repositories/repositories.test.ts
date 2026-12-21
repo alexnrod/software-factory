@@ -181,6 +181,20 @@ describe('run repository', () => {
     expect(await runs.listByTask(task.id)).toEqual([finished]);
   });
 
+  it('fails stale running runs and their tasks on startup', async () => {
+    const stale = await tasks.create({ projectId: (await newProject()).id, title: 'Stale', status: 'implementing' });
+    const fresh = await tasks.create({ projectId: stale.projectId, title: 'Fresh', status: 'implementing' });
+    const queued = await tasks.create({ projectId: stale.projectId, title: 'Queued', status: 'planning' });
+    const staleRun = await runs.create({ taskId: stale.id, stage: 'implementing', heartbeatAt: new Date(Date.now() - 6 * 60_000) });
+    const freshRun = await runs.create({ taskId: fresh.id, stage: 'implementing', heartbeatAt: new Date(Date.now() - 60_000) });
+    await runs.create({ taskId: queued.id, stage: 'planning' });
+
+    expect((await runs.failStale()).map((r) => r.id)).toEqual([staleRun.id]);
+    expect(await runs.findById(staleRun.id)).toMatchObject({ status: 'failed', exitReason: 'worker restarted' });
+    expect(await runs.findById(freshRun.id)).toMatchObject({ status: 'running', finishedAt: null });
+    expect((await tasks.list()).map((t) => t.status)).toEqual(['failed', 'implementing', 'planning']);
+  });
+
   it('fails to finish an unknown run', async () => {
     await expect(runs.finish(99, { status: 'failed', cost: null, tokens: null, exitReason: 'x' })).rejects.toThrow(
       'Run 99 not found',

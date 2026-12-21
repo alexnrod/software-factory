@@ -1,6 +1,8 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
+import { canTransition } from '../../domain/task-state-machine.js';
 import type { Db } from '../connection.js';
-import { runEvents, runs } from '../schema.js';
+import { runEvents, runs, tasks } from '../schema.js';
+import { setTaskStatus } from './task-repository.js';
 
 export type Run = typeof runs.$inferSelect;
 export type NewRun = typeof runs.$inferInsert;
@@ -32,6 +34,21 @@ export function createRunRepository(db: Db) {
     },
     async heartbeat(id: number): Promise<void> {
       await db.update(runs).set({ heartbeatAt: new Date() }).where(eq(runs.id, id));
+    },
+    /** On worker startup: fails running runs whose heartbeat is older than `staleMs`, and their tasks. Runs never claimed have no heartbeat and stay queued. */
+    failStale(staleMs = 5 * 60_000): Promise<Run[]> {
+      return db.transaction(async (tx) => {
+        const failed = await tx
+          .update(runs)
+          .set({ status: 'failed', exitReason: 'worker restarted', finishedAt: new Date() })
+          .where(and(eq(runs.status, 'running'), lt(runs.heartbeatAt, new Date(Date.now() - staleMs))))
+          .returning();
+        for (const run of failed) {
+          const [task] = await tx.select({ status: tasks.status }).from(tasks).where(eq(tasks.id, run.taskId));
+          if (task && canTransition(task.status, 'failed')) await setTaskStatus(tx, run.taskId, 'failed');
+        }
+        return failed;
+      });
     },
     async appendEvent(data: NewRunEvent): Promise<RunEventRow> {
       const [event] = await db.insert(runEvents).values(data).returning();
