@@ -138,7 +138,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - `runs.failStale()` runs once on worker startup: running runs with a heartbeat older than 5 minutes become failed (`worker restarted`) and their tasks move to failed; runs never claimed have no heartbeat and stay queued.
 - `worker_heartbeat` holds one row (id 1). The worker calls `runs.workerBeat()` every 30 seconds; `GET /api/health` returns it as `worker.lastHeartbeatAt`, and the header shows "Worker offline" when it is missing or older than 2 minutes.
 - `worker/index.ts` (`npm run worker --workspace engine`) exits 1 without `CLAUDE_CODE_OAUTH_TOKEN`, runs `failStale`, beats every 30 s, then `processRuns` with the PR-polling handler. SIGTERM/SIGINT stop polling, wait for a running poll, then `queue.stop()` waits for the running job (up to the job expiry, 4 h) before the database closes.
-- `scripts/install-launchd.sh` also installs `local.software-factory-worker` with PATH `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`, so `claude`, `gh` and `git` resolve. launchd kills the worker 20 s after SIGTERM (`ExitTimeOut` default); a job cut off that way is failed by `failStale` on the next start. `LAUNCH_AGENTS_DIR` overrides the plist directory.
+- `scripts/install-launchd.sh` also installs `local.software-factory-worker` with PATH `~/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`, so `claude`, `gh` and `git` resolve. launchd kills the worker 20 s after SIGTERM (`ExitTimeOut` default); a job cut off that way is failed by `failStale` on the next start. `LAUNCH_AGENTS_DIR` overrides the plist directory.
 
 ### Phase 5: always-on operation
 

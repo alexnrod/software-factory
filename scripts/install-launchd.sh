@@ -30,14 +30,16 @@ install_agent() {
 </plist>
 EOF
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  # bootout returns before the job is gone; bootstrapping too early fails with "5: Input/output error".
+  for _ in $(seq 50); do launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 || break; sleep 0.2; done
   launchctl bootstrap "gui/$(id -u)" "$plist"
   echo "$label loaded, log $log"
 }
 
 install_agent local.software-factory packages/engine/dist/api/index.js "$HOME/Library/Logs/software-factory.log"
-# The worker spawns claude, gh and git, which launchd's default PATH does not find.
-install_agent local.software-factory-worker packages/engine/dist/worker/index.js "$HOME/Library/Logs/software-factory-worker.log" '
+# The worker spawns claude (~/.local/bin), gh and git, which launchd's default PATH does not find.
+install_agent local.software-factory-worker packages/engine/dist/worker/index.js "$HOME/Library/Logs/software-factory-worker.log" "
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
-  </dict>'
+    <key>PATH</key><string>$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+  </dict>"
