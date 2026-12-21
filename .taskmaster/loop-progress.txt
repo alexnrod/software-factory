@@ -615,3 +615,12 @@
 - Gate: typecheck, lint and test exit 0 (236 tests).
 - Learnings for 53/54: launchd sends SIGKILL after `ExitTimeOut` (default 20 s), so a graceful stop longer than that needs `ExitTimeOut` in the plist or relies on failStale. Task 54 can use createWorker + withPRPolling directly; index.ts is not importable (top-level side effects).
 - Review: none rejected.
+
+## Iteration 9, task 53 (done)
+
+- `scripts/install-launchd.sh` now has `install_agent label entry log [extra-plist-xml]` and installs `local.software-factory` (API, unchanged plist) and `local.software-factory-worker` (`dist/worker/index.js`, log `~/Library/Logs/software-factory-worker.log`, EnvironmentVariables PATH `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`). `LAUNCH_AGENTS_DIR` overrides the plist directory.
+- Checked (script not run for real): `bash -n`; ran it with `LAUNCH_AGENTS_DIR=$TMPDIR/...` and a stub `launchctl` first on PATH; `plutil -lint` OK on both plists.
+- docs/plan.md: the "Always on" row names both agents and logs; Phase 4c notes the PATH, the 20 s launchd `ExitTimeOut` default (a job killed that way is failed by `failStale` on restart) and `LAUNCH_AGENTS_DIR`.
+- Gate: typecheck, lint and test exit 0 (236 tests).
+- Learnings: `mktemp -d` without a template fails in the sandbox; use `mktemp -d "$TMPDIR/x.XXXX"`. No ExitTimeOut was added because the PRD does not ask for one.
+- Review: no findings. None rejected.

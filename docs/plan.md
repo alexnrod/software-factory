@@ -11,7 +11,7 @@ Updated 21-12-2026.
 | Hosting | Engine and runner on the laptop, laptop always on |
 | Client | Web app, laptop first, usable on the phone; design in `docs/design/ui.html` |
 | Local URL | `https://factory.maclocal.localtest.me:3000`, mkcert leaf; `TLS_CERT_FILE` and `TLS_KEY_FILE` in the repo root `.env` |
-| Always on | launchd agent `local.software-factory` from `scripts/install-launchd.sh`; log `~/Library/Logs/software-factory.log` |
+| Always on | launchd agents `local.software-factory` (API) and `local.software-factory-worker` from `scripts/install-launchd.sh`; logs `~/Library/Logs/software-factory.log` and `~/Library/Logs/software-factory-worker.log` |
 | Agent | Claude Code with the Claude subscription (`claude setup-token`) |
 | First project | `alexnrod/pet-diary` |
 | Steering | Approvals and PR review; no conversation with an agent mid-run |
@@ -138,6 +138,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - `runs.failStale()` runs once on worker startup: running runs with a heartbeat older than 5 minutes become failed (`worker restarted`) and their tasks move to failed; runs never claimed have no heartbeat and stay queued.
 - `worker_heartbeat` holds one row (id 1). The worker calls `runs.workerBeat()` every 30 seconds; `GET /api/health` returns it as `worker.lastHeartbeatAt`, and the header shows "Worker offline" when it is missing or older than 2 minutes.
 - `worker/index.ts` (`npm run worker --workspace engine`) exits 1 without `CLAUDE_CODE_OAUTH_TOKEN`, runs `failStale`, beats every 30 s, then `processRuns` with the PR-polling handler. SIGTERM/SIGINT stop polling, wait for a running poll, then `queue.stop()` waits for the running job (up to the job expiry, 4 h) before the database closes.
+- `scripts/install-launchd.sh` also installs `local.software-factory-worker` with PATH `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`, so `claude`, `gh` and `git` resolve. launchd kills the worker 20 s after SIGTERM (`ExitTimeOut` default); a job cut off that way is failed by `failStale` on the next start. `LAUNCH_AGENTS_DIR` overrides the plist directory.
 
 ### Phase 5: always-on operation
 
