@@ -30,8 +30,10 @@ export function withPRPolling(handler: RunHandler, checkPRs: () => Promise<void>
   const run: RunHandler = (job) => exclusive(() => handler(job));
   return {
     handler: run,
-    stop: () => {
+    /** Stops polling and waits for a poll or job that is still running. */
+    stop: async () => {
       clearInterval(timer);
+      while (busy) await busy.catch(() => undefined);
     },
   };
 }

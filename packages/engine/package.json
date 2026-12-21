@@ -7,7 +7,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "start": "node dist/api/index.js"
+    "start": "node dist/api/index.js",
+    "worker": "node dist/worker/index.js"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

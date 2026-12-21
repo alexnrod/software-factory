@@ -137,6 +137,7 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - `worker/pr-polling.ts` `withPRPolling(handler, checkPRs, intervalMs)` wraps that handler: jobs and PR polls share one lock, a poll during a job is skipped, a job waits for a running poll.
 - `runs.failStale()` runs once on worker startup: running runs with a heartbeat older than 5 minutes become failed (`worker restarted`) and their tasks move to failed; runs never claimed have no heartbeat and stay queued.
 - `worker_heartbeat` holds one row (id 1). The worker calls `runs.workerBeat()` every 30 seconds; `GET /api/health` returns it as `worker.lastHeartbeatAt`, and the header shows "Worker offline" when it is missing or older than 2 minutes.
+- `worker/index.ts` (`npm run worker --workspace engine`) exits 1 without `CLAUDE_CODE_OAUTH_TOKEN`, runs `failStale`, beats every 30 s, then `processRuns` with the PR-polling handler. SIGTERM/SIGINT stop polling, wait for a running poll, then `queue.stop()` waits for the running job (up to the job expiry, 4 h) before the database closes.
 
 ### Phase 5: always-on operation
 

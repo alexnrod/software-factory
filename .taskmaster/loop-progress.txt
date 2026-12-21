@@ -605,3 +605,13 @@
 - Gate: typecheck, lint and test exit 0 (235 tests). `drizzle-kit generate` reports no drift. docs/plan.md: one line in Phase 4c.
 - Learnings: task 52 owns the 30-second `setInterval(runs.workerBeat, 30_000)` in worker/index.ts and must clear it on shutdown.
 - Review: no findings. None rejected.
+
+## Iteration 8, task 52 (done)
+
+- New `packages/engine/src/worker/index.ts`: loads the repo root `.env`, exits 1 with one line when `CLAUDE_CODE_OAUTH_TOKEN` is missing, logs and fails stale runs, beats `runs.workerBeat()` now and every 30 s, composes `createPRWatcher` + `withPRPolling(createWorker(...))` with `ClaudeAgentDriver` and `RealGitHost`, then `processRuns`. SIGTERM/SIGINT: stop polling and wait for a running poll, clear the heartbeat, `queue.stop()`, close the db. Engine script `worker`.
+- `queue.stop()` now passes `timeout: expireInSeconds * 1000`; pg-boss's default graceful timeout is 30 s, which would cut off a running agent job.
+- Review finding fixed: `withPRPolling().stop` is async and waits for a running poll or job (new test in pr-polling.test.ts), so shutdown does not close the db under a fix run.
+- Checked by hand: `npm run build` produces dist/worker/index.js; without the token it exits 1; against factory_test with a dummy token it starts and exits 0 on SIGTERM.
+- Gate: typecheck, lint and test exit 0 (236 tests).
+- Learnings for 53/54: launchd sends SIGKILL after `ExitTimeOut` (default 20 s), so a graceful stop longer than that needs `ExitTimeOut` in the plist or relies on failStale. Task 54 can use createWorker + withPRPolling directly; index.ts is not importable (top-level side effects).
+- Review: none rejected.

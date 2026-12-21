@@ -59,9 +59,9 @@ export async function createJobQueue(
       });
     },
 
-    /** Waits for the running job to finish before closing. */
+    /** Waits for the running job to finish before closing; pg-boss would give up after 30 s by default. */
     stop(): Promise<void> {
-      return boss.stop({ graceful: true });
+      return boss.stop({ graceful: true, timeout: expireInSeconds * 1000 });
     },
   };
 }

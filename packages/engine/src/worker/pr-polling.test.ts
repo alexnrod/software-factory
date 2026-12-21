@@ -11,10 +11,10 @@ function gate() {
   return { promise, open };
 }
 
-let stop: () => void = () => undefined;
+let stop: () => Promise<void> = () => Promise.resolve();
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => {
-  stop();
+afterEach(async () => {
+  await stop();
   vi.useRealTimers();
 });
 
@@ -70,4 +70,18 @@ it('keeps polling after a poll throws', async () => {
   expect(error).toHaveBeenCalledWith('PR watcher:', 'db down');
   expect(checkPRs).toHaveBeenCalledTimes(2);
   error.mockRestore();
+});
+
+it('stop waits for the running poll', async () => {
+  const pollGate = gate();
+  const polling = withPRPolling(() => Promise.resolve(), () => pollGate.promise, 1000);
+  await vi.advanceTimersByTimeAsync(1000);
+  let stopped = false;
+  const stopping = polling.stop().then(() => (stopped = true));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(stopped).toBe(false);
+
+  pollGate.open();
+  await stopping;
+  expect(stopped).toBe(true);
 });
