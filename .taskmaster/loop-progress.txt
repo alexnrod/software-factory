@@ -562,3 +562,12 @@
 - Gate: typecheck, lint and test exit 0 (222 tests). docs/plan.md records that approve enqueues the implementing job.
 - Learnings: `tasks.storePlan` is the way to put a test task into awaiting_approval (after `updateStatus(id, 'planning')`).
 - Review: no findings. None rejected.
+
+## Iteration 2, task 47 (done)
+
+- New `packages/engine/src/worker/config.ts`: `loadWorkerConfig(env = process.env)` returns `{ worktreeDir, turnLimit, timeoutMs, verifyMaxAttempts, prPollMs }`. Empty or unset values take the prd-4c defaults, `~` and `~/…` expand to the home directory, and a value that is not a positive integer throws `<NAME> must be a positive integer`. Minutes and seconds are converted to ms, so the values plug straight into the `turnLimit`/`timeoutMs`/`maxAttempts` options of the runner modules.
+- Tests `config.test.ts`: defaults, overrides, `~` expansion, invalid numbers (`abc`, `0`, `1.5`).
+- docs/plan.md: a new Phase 4c section with the variable table.
+- Gate: typecheck, lint and test exit 0 (226 tests).
+- Learnings: the PR watcher options are in `jobs/pr-watcher.ts` `PRWatcherOptions`; verify loop uses `maxAttempts`.
+- Review: no findings. None rejected. (Not raised: AGENT_TIMEOUT_MINUTES above ~35000 would overflow setTimeout; nobody sets that.)

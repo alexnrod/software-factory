@@ -730,9 +730,9 @@
         "testStrategy": "Unit tests for defaults, overrides, ~ expansion and an invalid number.",
         "priority": "high",
         "dependencies": [],
-        "status": "pending",
+        "status": "done",
         "subtasks": [],
-        "updatedAt": "2026-12-21T16:04:14.279550Z"
+        "updatedAt": "2026-12-21T16:07:38.953Z"
       },
       {
         "id": "48",
@@ -843,9 +843,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-21T16:05:58.460Z",
+      "lastModified": "2026-12-21T16:07:38.954Z",
       "taskCount": 54,
-      "completedCount": 46,
+      "completedCount": 47,
       "tags": [
         "master"
       ]

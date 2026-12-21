@@ -1,6 +1,6 @@
 # Plan
 
-Updated 20-12-2026.
+Updated 21-12-2026.
 
 ## Decisions
 
@@ -120,6 +120,18 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 - Actions: a "New task" form on the board; Approve and Reject (comment required) on a task awaiting approval; Retry on a failed task. Retry is `POST /api/tasks/:id/retry`, `failed → backlog`, the only exit from `failed`; the task then plans again from the start. Start is `POST /api/tasks/:id/start`, `backlog → planning`, and enqueues the planning job. Approve enqueues the implementing job; the API process holds a pg-boss instance that only sends jobs. Buttons are at least 44px tall. After an action the view updates from the task's change event.
 - Push notifications for "plan ready", "PR ready" and "failed". Trigger `tasks_status_notify` (migration 0006) sends `{id, status}` on channel `task_status_changes` when the status changes; the API process listens and sends with `web-push` to every row in `push_subscriptions`, deleting subscriptions the push service answers with 404 or 410. `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (optional `VAPID_SUBJECT`) turn it on; without them `GET /api/push/key` replies 404. Notifications are only sent while the API runs. The client subscribes from an "Enable notifications" button in the header; `public/push-sw.js` is imported into the generated service worker (`workbox.importScripts`), so `generateSW` stays. "PR ready" opens the PR, the others open the task.
 - Done when a task goes from creation to an open PR using only the phone.
+
+### Phase 4c: engine worker
+
+- Configuration in `packages/engine/src/worker/config.ts`, from the environment; an invalid number stops the worker with the variable name.
+
+| Variable | Default |
+|---|---|
+| `WORKTREE_DIR` | `~/.local/share/software-factory/worktrees`; `~` expands to the home directory |
+| `AGENT_TURN_LIMIT` | 200 |
+| `AGENT_TIMEOUT_MINUTES` | 60 |
+| `VERIFY_MAX_ATTEMPTS` | 3 |
+| `PR_POLL_SECONDS` | 120 |
 
 ### Phase 5: always-on operation
 
