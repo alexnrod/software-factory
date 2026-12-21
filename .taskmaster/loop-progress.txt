@@ -624,3 +624,10 @@
 - Gate: typecheck, lint and test exit 0 (236 tests).
 - Learnings: `mktemp -d` without a template fails in the sandbox; use `mktemp -d "$TMPDIR/x.XXXX"`. No ExitTimeOut was added because the PRD does not ask for one.
 - Review: no findings. None rejected.
+
+## Iteration 10, task 54 (done)
+
+- New `packages/engine/src/worker/e2e.test.ts`: real pg-boss queue on factory_test, the index.ts composition (`createPRWatcher` + `withPRPolling(createWorker(...))`) with FakeAgentDriver (`plan`, `success`, `review-clean`) and FakeGitHost, `createServer(db, {}, undefined, queue)`. POST project, task, start → waits for `awaiting_approval`; POST approve → waits for `review`; checks PR URL, push + createPR, and three succeeded runs. Runs in about 4 s.
+- Gate: typecheck, lint and test exit 0 (237 tests). docs/plan.md unchanged (no decision changed).
+- Learnings: `prPollMs` set to an hour keeps the watcher out of the test; afterAll stops polling, then the queue, then the db. Delete `pgboss.job` rows for `run-task` before `processRuns` so leftovers from queue.test.ts are not picked up.
+- Review: one Nice to have (clone setup duplicated with worker.test.ts), rejected: two test files do not justify a shared helper.
