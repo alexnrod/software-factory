@@ -133,6 +133,8 @@ SuperPlane (github.com/superplanehq/superplane) was evaluated as a base. It cove
 | `VERIFY_MAX_ATTEMPTS` | 3 |
 | `PR_POLL_SECONDS` | 120 |
 
+- `worker/worker.ts` `createWorker(db, { agent, gitHost, config })` returns the `processRuns` handler. A stage that throws fails the job's run (cost and tokens kept) and the task; the handler does not rethrow, so the next job runs. One log line per job start and end.
+
 ### Phase 5: always-on operation
 
 - launchd agent, sleep disabled, nightly `pg_dump`.

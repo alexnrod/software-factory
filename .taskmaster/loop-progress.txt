@@ -571,3 +571,11 @@
 - Gate: typecheck, lint and test exit 0 (226 tests).
 - Learnings: the PR watcher options are in `jobs/pr-watcher.ts` `PRWatcherOptions`; verify loop uses `maxAttempts`.
 - Review: no findings. None rejected. (Not raised: AGENT_TIMEOUT_MINUTES above ~35000 would overflow setTimeout; nobody sets that.)
+
+## Iteration 3, task 48 (done)
+
+- New `packages/engine/src/worker/worker.ts`: `createWorker(db, { agent, gitHost, config, log? })` returns a `RunHandler` for `processRuns`. Planning job → planning stage. Implementing job → task runner, then (if the task is in `verifying`) `runs.latestSessionId` → verify loop → `prs.open` → review stage. A thrown error fails the job's run with the error as exit reason (cost and tokens kept) and moves the task to `failed` if `canTransition` allows it. The handler does not rethrow. Log lines: `T-<id> <stage> run <runId> started` and `... ended: <task status | failed: reason> in Ns`.
+- Tests `worker.test.ts` (a plain `git init` clone, no remote needed because the git host is fake): plan → awaiting_approval, then approve → review with the PR URL stored; a push that throws fails the run and the task, and the next planning job still reaches awaiting_approval.
+- Gate: typecheck, lint and test exit 0 (228 tests). docs/plan.md: one line on createWorker in Phase 4c.
+- Learnings: one FakeAgentDriver with a fixture list (`plan`, `success`, `review-clean`) covers a whole task, because verify with passing checks never calls the agent. `log` is injectable so tests can assert the lines.
+- Review: no findings. None rejected.
