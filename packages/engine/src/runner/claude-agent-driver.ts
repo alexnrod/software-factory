@@ -68,7 +68,7 @@ export class ClaudeAgentDriver implements AgentDriver {
     return this.stream(['-p', options.prompt, '--resume', sessionId], options);
   }
 
-  private async *stream(args: string[], { worktreePath, turnLimit, timeoutMs }: RunOptions): AsyncGenerator<RunEvent> {
+  private async *stream(args: string[], { worktreePath, turnLimit, timeoutMs, readDirs = [] }: RunOptions): AsyncGenerator<RunEvent> {
     if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) {
       throw new Error('CLAUDE_CODE_OAUTH_TOKEN is not set; create one with `claude setup-token`');
     }
@@ -79,7 +79,7 @@ export class ClaudeAgentDriver implements AgentDriver {
     }, timeoutMs);
     const proc = spawn(
       this.command,
-      [...args, '--output-format', 'stream-json', '--verbose', '--max-turns', String(turnLimit)],
+      [...args, ...readDirs.flatMap((dir) => ['--add-dir', dir]), '--output-format', 'stream-json', '--verbose', '--max-turns', String(turnLimit)],
       { cwd: worktreePath, stdio: ['ignore', 'pipe', 'pipe'], signal: deadline.signal },
     );
     let stderr = '';

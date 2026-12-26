@@ -64,6 +64,7 @@ beforeEach(() => {
   api = {
     "/api/tasks/7": task(),
     "/api/tasks/7/runs": [run(1, "planning", "succeeded", { cost: 0.5, tokens: 100, exitReason: "completed" }), run(2, "implementing", "running")],
+    "/api/tasks/7/attachments": [],
     "/api/tasks/7/approvals": [{ id: 1, decision: "approve", comment: "go", createdAt: "2026-12-20T10:00:00Z" }],
     "/api/tasks/7/review-rounds": [
       {

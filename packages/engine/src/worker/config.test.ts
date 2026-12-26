@@ -7,6 +7,7 @@ describe('loadWorkerConfig', () => {
   it('uses the defaults', () => {
     expect(loadWorkerConfig({})).toEqual({
       worktreeDir: path.join(homedir(), '.local/share/software-factory/worktrees'),
+      attachmentsDir: path.join(homedir(), '.local/share/software-factory/attachments'),
       turnLimit: 200,
       timeoutMs: 3_600_000,
       verifyMaxAttempts: 3,
@@ -15,8 +16,8 @@ describe('loadWorkerConfig', () => {
   });
 
   it('reads overrides', () => {
-    const env = { WORKTREE_DIR: '/srv/wt', AGENT_TURN_LIMIT: '10', AGENT_TIMEOUT_MINUTES: '5', VERIFY_MAX_ATTEMPTS: '1', PR_POLL_SECONDS: '30' };
-    expect(loadWorkerConfig(env)).toEqual({ worktreeDir: '/srv/wt', turnLimit: 10, timeoutMs: 300_000, verifyMaxAttempts: 1, prPollMs: 30_000 });
+    const env = { WORKTREE_DIR: '/srv/wt', ATTACHMENTS_DIR: '/srv/att', AGENT_TURN_LIMIT: '10', AGENT_TIMEOUT_MINUTES: '5', VERIFY_MAX_ATTEMPTS: '1', PR_POLL_SECONDS: '30' };
+    expect(loadWorkerConfig(env)).toEqual({ worktreeDir: '/srv/wt', attachmentsDir: '/srv/att', turnLimit: 10, timeoutMs: 300_000, verifyMaxAttempts: 1, prPollMs: 30_000 });
   });
 
   it('expands ~ to the home directory', () => {

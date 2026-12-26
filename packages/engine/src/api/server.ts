@@ -1,4 +1,6 @@
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import { readFile } from 'node:fs/promises';
+import { type AttachmentOwner, type AttachmentStore, isAttachmentName } from '../attachments.js';
 import type { Db } from '../db/connection.js';
 import { createApprovalRepository, type Decision } from '../db/repositories/approval-repository.js';
 import { createEpicRepository } from '../db/repositories/epic-repository.js';
@@ -63,6 +65,15 @@ const epicBody = {
 const epicPatch = { ...epicBody, required: [], minProperties: 1 } as const;
 
 type Id = { Params: { id: number } };
+type File = { Params: { id: number; name: string } };
+
+const fileParams = {
+  type: 'object',
+  required: ['id', 'name'],
+  properties: { id: idParams.properties.id, name: text },
+} as const;
+
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 class HttpError extends Error {
   constructor(
@@ -73,8 +84,14 @@ class HttpError extends Error {
   }
 }
 
-/** REST API under /api. Unknown body fields are dropped (Fastify's default `removeAdditional`). Errors reply `{ error }` with 400 (invalid input), 404 (unknown id) or 409 (conflict). Without `queue`, start and approve move the task but enqueue nothing. */
-export function createServer(db: Db, options: FastifyServerOptions = {}, push?: Push, queue?: Pick<JobQueue, 'enqueueRun'>) {
+/** REST API under /api. Unknown body fields are dropped (Fastify's default `removeAdditional`). Errors reply `{ error }` with 400 (invalid input), 404 (unknown id) or 409 (conflict). Without `queue`, start and approve move the task but enqueue nothing. Without `attachments` there are no attachment routes. */
+export function createServer(
+  db: Db,
+  options: FastifyServerOptions = {},
+  push?: Push,
+  queue?: Pick<JobQueue, 'enqueueRun'>,
+  attachments?: AttachmentStore,
+) {
   const projects = createProjectRepository(db);
   const tasks = createTaskRepository(db);
   const runs = createRunRepository(db);
@@ -215,6 +232,51 @@ export function createServer(db: Db, options: FastifyServerOptions = {}, push?: 
     if (!run) throw notFound('Run', req.params.id);
     return run;
   });
+  if (attachments) {
+    // Uploads send the file itself as the body.
+    app.addContentTypeParser('text/html', { parseAs: 'buffer', bodyLimit: MAX_ATTACHMENT_BYTES }, (_req, body, done) => {
+      done(null, body);
+    });
+    const owners = { task: tasks, epic: epics } satisfies Record<AttachmentOwner, { findById(id: number): Promise<unknown> }>;
+    for (const owner of ['task', 'epic'] as const) {
+      const base = `/api/${owner}s/:id/attachments`;
+      const label = owner === 'task' ? 'Task' : 'Epic';
+      const assertOwner = async (id: number) => {
+        if (!(await owners[owner].findById(id))) throw notFound(label, id);
+      };
+      const assertName = (name: string) => {
+        if (!isAttachmentName(name)) throw new HttpError(400, `Invalid file name ${name}: use letters, digits, spaces, . - _ ( ) and end in .html`);
+      };
+      app.get<Id>(base, { schema: { params: idParams } }, async (req) => {
+        await assertOwner(req.params.id);
+        return attachments.list(owner, req.params.id);
+      });
+      app.put<File & { Body: Buffer }>(`${base}/:name`, { schema: { params: fileParams } }, async (req, reply) => {
+        assertName(req.params.name);
+        await assertOwner(req.params.id);
+        if (!Buffer.isBuffer(req.body)) throw new HttpError(415, 'Send the file as text/html');
+        await attachments.save(owner, req.params.id, req.params.name, req.body);
+        return reply.code(201).send(await attachments.list(owner, req.params.id));
+      });
+      app.get<File>(`${base}/:name`, { schema: { params: fileParams } }, async (req, reply) => {
+        assertName(req.params.name);
+        const content = await readFile(attachments.file(owner, req.params.id, req.params.name)).catch(() => {
+          throw new HttpError(404, `Attachment ${req.params.name} not found`);
+        });
+        // The sandbox gives the page its own origin, so its scripts cannot call this API.
+        return reply
+          .header('Content-Security-Policy', 'sandbox allow-scripts allow-popups allow-forms allow-modals')
+          .type('text/html; charset=utf-8')
+          .send(content);
+      });
+      app.delete<File>(`${base}/:name`, { schema: { params: fileParams } }, async (req, reply) => {
+        assertName(req.params.name);
+        if (!(await attachments.remove(owner, req.params.id, req.params.name))) throw new HttpError(404, `Attachment ${req.params.name} not found`);
+        return reply.code(204).send();
+      });
+    }
+  }
+
   void app.register((instance) => registerEvents(instance, db.$client));
   void app.register((instance) => registerPush(instance, db, push));
 

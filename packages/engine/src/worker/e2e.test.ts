@@ -43,7 +43,7 @@ beforeAll(async () => {
   git(clonePath, 'commit', '-m', 'init');
 
   // The composition of worker/index.ts with the fakes. The poll interval is long so no poll runs during the test.
-  const config = { worktreeDir: path.join(tmp, 'worktrees'), turnLimit: 10, timeoutMs: 5000, verifyMaxAttempts: 3, prPollMs: 3_600_000 };
+  const config = { worktreeDir: path.join(tmp, 'worktrees'), attachmentsDir: path.join(tmp, 'attachments'), turnLimit: 10, timeoutMs: 5000, verifyMaxAttempts: 3, prPollMs: 3_600_000 };
   const agent = new FakeAgentDriver(['plan', 'success', 'review-clean'].map(fixture));
   const watcher = createPRWatcher(db, { gitHost, agent, worktrees: createWorktreeManager(config.worktreeDir), turnLimit: 10, timeoutMs: 5000 });
   polling = withPRPolling(createWorker(db, { agent, gitHost, config, log: () => undefined }), () => watcher.checkPRs(), config.prPollMs);

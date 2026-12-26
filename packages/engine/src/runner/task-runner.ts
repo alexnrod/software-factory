@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { type AttachmentStore, withAttachments } from '../attachments.js';
 import type { Db } from '../db/connection.js';
 import { createProjectRepository } from '../db/repositories/project-repository.js';
 import { createRunRepository, type Run, type RunResult } from '../db/repositories/run-repository.js';
@@ -15,6 +17,8 @@ export interface TaskRunnerOptions {
   worktrees: ReturnType<typeof createWorktreeManager>;
   turnLimit: number;
   timeoutMs: number;
+  /** Without it the agent gets no attachments. */
+  attachments?: AttachmentStore;
 }
 
 /**
@@ -23,7 +27,7 @@ export interface TaskRunnerOptions {
  * implementing run moves it to `verifying`. A successful planning run leaves the task in `planning`,
  * because the planning stage stores the plan first.
  */
-export function createTaskRunner(db: Db, { agent, worktrees, turnLimit, timeoutMs }: TaskRunnerOptions) {
+export function createTaskRunner(db: Db, { agent, worktrees, turnLimit, timeoutMs, attachments }: TaskRunnerOptions) {
   const projects = createProjectRepository(db);
   const tasks = createTaskRepository(db);
   const runs = createRunRepository(db);
@@ -52,7 +56,10 @@ export function createTaskRunner(db: Db, { agent, worktrees, turnLimit, timeoutM
           stage === 'planning'
             ? planningPrompt(task)
             : renderPrompt('implementation', { title: task.title, description: task.description, plan: task.plan ?? 'None' });
-        ({ result } = await recordEvents(runs, runId, agent.run({ worktreePath, prompt, turnLimit, timeoutMs })));
+        const files = (await attachments?.forTask(task)) ?? [];
+        const readDirs = [...new Set(files.map((f) => path.dirname(f)))];
+        const options = { worktreePath, prompt: withAttachments(prompt, files), turnLimit, timeoutMs, readDirs };
+        ({ result } = await recordEvents(runs, runId, agent.run(options)));
       } catch (err) {
         result = failed(errorMessage(err));
       }

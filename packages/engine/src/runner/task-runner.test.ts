@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createAttachmentStore } from '../attachments.js';
 import { createDb } from '../db/connection.js';
 import { createProjectRepository } from '../db/repositories/project-repository.js';
 import { createRunRepository } from '../db/repositories/run-repository.js';
@@ -135,5 +136,18 @@ describe('task runner', () => {
     expect(run.exitReason).toContain('ponytail readiness check failed');
     expect(await runs.listEvents(run.id)).toEqual([]);
     expect(await statusOf(task)).toBe('failed');
+  });
+
+  it('lists the task and epic attachments in the prompt and lets the agent read their folders', async () => {
+    const task = await taskIn('implementing');
+    const attachments = createAttachmentStore(path.join(tmp, 'attachments'));
+    await attachments.save('task', task.id, 'screen.html', Buffer.from('<p>x</p>'));
+    const agent = new FakeAgentDriver(fixture('success'));
+    const runner = createTaskRunner(db, { agent, worktrees, turnLimit: 10, timeoutMs: 1000, attachments });
+    const run = await runs.create({ taskId: task.id, stage: 'implementing' });
+    await runner.execute({ taskId: task.id, stage: 'implementing', runId: run.id });
+    const file = path.join(tmp, 'attachments', 'task', String(task.id), 'screen.html');
+    expect(agent.prompts[0]).toContain(`- ${file}`);
+    expect(agent.readDirs[0]).toEqual([path.dirname(file)]);
   });
 });

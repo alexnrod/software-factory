@@ -1,3 +1,4 @@
+import { Attachments } from "./Attachments";
 import { Expandable, Markdown } from "./Markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { subscribe } from "../live";
@@ -351,6 +352,9 @@ export function TaskDetail({ taskId, back, projects, epics }: { taskId: number; 
             <Expandable title="Description" canExpand={Boolean(task.description)}>
               {task.description ? <Markdown source={task.description} /> : <p className="muted">No description.</p>}
             </Expandable>
+          </section>
+          <section className="sec attach" aria-label="Attachments">
+            <Attachments owner="task" id={task.id} />
           </section>
           <section className="sec" aria-label="Plan">
             {task.plan ? (

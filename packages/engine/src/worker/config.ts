@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { attachmentsDirFromEnv } from '../attachments.js';
 
 export type WorkerConfig = ReturnType<typeof loadWorkerConfig>;
 
@@ -16,6 +17,7 @@ export function loadWorkerConfig(env = process.env) {
   const dir = env.WORKTREE_DIR || '~/.local/share/software-factory/worktrees';
   return {
     worktreeDir: dir === '~' || dir.startsWith('~/') ? path.join(homedir(), dir.slice(1)) : dir,
+    attachmentsDir: attachmentsDirFromEnv(env),
     turnLimit: positiveInt(env, 'AGENT_TURN_LIMIT', 200),
     timeoutMs: positiveInt(env, 'AGENT_TIMEOUT_MINUTES', 60) * 60_000,
     verifyMaxAttempts: positiveInt(env, 'VERIFY_MAX_ATTEMPTS', 3),

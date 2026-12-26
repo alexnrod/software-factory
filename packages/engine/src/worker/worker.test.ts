@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 function worker(fixtures: string[], gitHost = new FakeGitHost()) {
-  const config = { worktreeDir: path.join(tmp, 'worktrees'), turnLimit: 10, timeoutMs: 5000, verifyMaxAttempts: 3, prPollMs: 1000 };
+  const config = { worktreeDir: path.join(tmp, 'worktrees'), attachmentsDir: path.join(tmp, 'attachments'), turnLimit: 10, timeoutMs: 5000, verifyMaxAttempts: 3, prPollMs: 1000 };
   const lines: string[] = [];
   const handle = createWorker(db, { agent: new FakeAgentDriver(fixtures.map(fixture)), gitHost, config, log: (l) => lines.push(l) });
   return { handle, lines };

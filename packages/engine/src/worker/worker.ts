@@ -1,3 +1,4 @@
+import { createAttachmentStore } from '../attachments.js';
 import type { Db } from '../db/connection.js';
 import { createProjectRepository } from '../db/repositories/project-repository.js';
 import { createRunRepository } from '../db/repositories/run-repository.js';
@@ -32,7 +33,7 @@ export function createWorker(db: Db, { agent, gitHost, config, log = console.log
   const runs = createRunRepository(db);
   const limits = { turnLimit: config.turnLimit, timeoutMs: config.timeoutMs };
   const worktrees = createWorktreeManager(config.worktreeDir);
-  const runner = createTaskRunner(db, { agent, worktrees, ...limits });
+  const runner = createTaskRunner(db, { agent, worktrees, ...limits, attachments: createAttachmentStore(config.attachmentsDir) });
   const planning = createPlanningStage(db, runner);
   const verifyLoop = createVerifyLoop(db, { agent, ...limits, maxAttempts: config.verifyMaxAttempts });
   const prs = createPRManager(gitHost, worktrees);

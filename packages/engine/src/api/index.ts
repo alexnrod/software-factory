@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { attachmentsDirFromEnv, createAttachmentStore } from '../attachments.js';
 import { createDb, DEFAULT_DATABASE_URL } from '../db/connection.js';
 import { createJobQueue } from '../jobs/queue.js';
 import { pushFromEnv } from './push.js';
@@ -19,7 +20,7 @@ const queue = await createJobQueue(db, process.env.DATABASE_URL ?? DEFAULT_DATAB
 const { TLS_CERT_FILE: certFile, TLS_KEY_FILE: keyFile } = process.env;
 // HTTPS when both files are set, e.g. an mkcert leaf for factory.maclocal.localtest.me.
 const https = certFile && keyFile ? { cert: readFileSync(certFile), key: readFileSync(keyFile) } : undefined;
-const app = createServer(db, { logger: true, ...(https && { https }) }, pushFromEnv(), queue);
+const app = createServer(db, { logger: true, ...(https && { https }) }, pushFromEnv(), queue, createAttachmentStore(attachmentsDirFromEnv()));
 registerWeb(app, fileURLToPath(new URL('../../../web/dist', import.meta.url)));
 app.addHook('onClose', async () => {
   await queue.stop();

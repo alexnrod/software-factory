@@ -1,3 +1,4 @@
+import { Attachments } from "./Attachments";
 import { Markdown } from "./Markdown";
 import { useEffect, useState } from "react";
 import { getJson } from "./Board";
@@ -114,6 +115,9 @@ function EpicPane({ epic, projects }: { epic: EpicDetail; projects: Map<number, 
           <section className="sec" aria-label="Description">
             <h2>Description</h2>
             {epic.description ? <Markdown source={epic.description} /> : <p className="muted">No description.</p>}
+          </section>
+          <section className="sec attach" aria-label="Attachments">
+            <Attachments owner="epic" id={epic.id} />
           </section>
           <section className="sec" aria-label="Cost and tokens">
             <h2>Cost and tokens</h2>

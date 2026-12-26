@@ -3,6 +3,8 @@ export interface RunOptions {
   prompt: string;
   turnLimit: number;
   timeoutMs: number;
+  /** Folders outside the worktree the agent may read, e.g. attachments. */
+  readDirs?: string[];
 }
 
 // Simplified view of Claude Code's `--output-format stream-json` lines; the real driver maps them.
